@@ -1,0 +1,1956 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bo mạch 3D · Hướng dẫn đi dây từng bước — Trạm AQI ESP32 (Rev 3.2)</title>
+<style>
+:root{
+  --bg:#0d131f;--panel:#131b2a;--panel2:#0f1624;--line:#24314a;--ink:#e7eef8;
+  --muted:#8b9bb6;--accent:#4c8dff;--good:#2f9e44;--warn:#e6b800;--bad:#1c7ed6;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:13.5px/1.45 "Segoe UI",system-ui,Arial,sans-serif;display:flex;flex-direction:column}
+
+/* Header */
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 14px;border-bottom:1px solid var(--line);background:#101724;flex-shrink:0}
+.h-left{display:flex;align-items:center;gap:12px;min-width:0}
+header h1{font-size:15.5px;margin:0;font-weight:700;white-space:nowrap}
+.badge{font-size:11px;font-weight:600;padding:2px 7px;border-radius:99px;background:#1e3050;color:#8ab8ff;border:1px solid #304c7d;white-space:nowrap}
+.h-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.prog-wrap{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.prog-bar{width:110px;height:7px;background:#1e2940;border-radius:99px;overflow:hidden;border:1px solid #2b3a58}
+.prog-fill{height:100%;background:linear-gradient(90deg,#2f9e44,#40c057);width:0%;transition:width .25s}
+
+/* Main layout */
+main{flex:1;display:grid;grid-template-columns:430px 1fr;min-height:0}
+
+/* Sidebar */
+#side{display:flex;flex-direction:column;border-right:1px solid var(--line);background:var(--panel);min-height:0}
+.tabs{display:grid;grid-template-columns:1fr 1fr 1fr;border-bottom:1px solid var(--line);background:#101724;flex-shrink:0}
+.tab{background:none;border:none;color:var(--muted);padding:9px 6px;font:600 12.5px inherit;cursor:pointer;border-bottom:2px solid transparent;transition:color .15s,border-color .15s}
+.tab:hover{color:var(--ink)}
+.tab.on{color:#fff;border-bottom-color:var(--accent);background:#152035}
+.tab-body{flex:1;overflow:auto;padding:12px 13px 28px;display:none}
+.tab-body.on{display:block}
+.tab-body::-webkit-scrollbar{width:7px}
+.tab-body::-webkit-scrollbar-thumb{background:#283652;border-radius:4px}
+
+/* Cards & Legend */
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 11px;margin-bottom:10px}
+.card h3{font-size:13px;margin:0 0 6px;color:#cfe0ff;display:flex;align-items:center;justify-content:space-between}
+.muted{color:var(--muted)}
+.warn-box{background:#261d0f;border:1px solid #6b4e16;color:#f5d08a;border-radius:8px;padding:8px 10px;font-size:12px;margin:8px 0}
+.warn-box b{color:#ffe082}
+
+/* Stepper */
+.step-nav{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.step-nav .btn{flex:1;text-align:center}
+.step-pills{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:10px}
+.spill{background:#1a2438;border:1px solid #2b3a58;color:#9fb3d1;border-radius:6px;padding:3px 0;font:700 12px inherit;cursor:pointer;text-align:center;display:flex;flex-direction:column;align-items:center;line-height:1.15}
+.spill small{font-size:10px;font-weight:600;opacity:.85}
+.sub-h{font-size:12.5px;font-weight:700;color:#9fc1ff;margin:10px 0 5px}
+.plist{margin:0;padding-left:17px;font-size:12px;color:#d5e0f0}
+.plist li{margin:2px 0}
+.ok-box{background:#0f2618;border:1px solid #2b6a3d;color:#b2f2bb;border-radius:8px;padding:8px 10px;font-size:12px;margin:10px 0 0}
+.ok-box b{color:#d3f9d8}
+.spill:hover{background:#243350}
+.spill.on{background:var(--accent);color:#fff;border-color:#79abff}
+.spill.done{background:#193624;border-color:#2f9e44;color:#8ce99a}
+.step-title{font-size:14.5px;font-weight:700;color:#fff;margin:0 0 4px}
+.step-desc{font-size:12.5px;color:#b8c6dc;margin:0 0 8px}
+
+/* Wire checklist */
+.wlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.witem{display:flex;align-items:flex-start;gap:8px;padding:6px 8px;border-radius:7px;background:#151f31;border:1px solid #22304a;cursor:pointer;transition:background .15s,border-color .15s}
+.witem:hover{background:#1b2840;border-color:#354b74}
+.witem.on{background:#213457;border-color:#5a95ff}
+.witem.checked{opacity:.62}
+.witem.checked .wlabel{text-decoration:line-through}
+.witem input[type=checkbox]{margin-top:2px;accent-color:#40c057;cursor:pointer;flex-shrink:0}
+.wmeta{flex:1;min-width:0;font-size:12px}
+.wlabel{font-weight:600;color:#e9f0fa;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.wcoord{font-family:Consolas,monospace;font-size:11px;color:#9cb2d4;margin-top:2px}
+.tag-bot{font-size:10px;padding:0 5px;border-radius:4px;background:#2a2538;color:#d0bfff;border:1px solid #4c3f70}
+
+/* Tables & Pinout */
+.sec-h{font-size:12.5px;font-weight:700;margin:13px 0 5px;color:#9fc1ff;cursor:pointer;display:flex;align-items:center;justify-content:space-between}
+.sec-h:hover{text-decoration:underline}
+.sec-h small{font-weight:400;color:var(--muted);font-family:Consolas,monospace}
+table{width:100%;border-collapse:collapse;font-size:12px}
+td,th{padding:4px 5px;border-bottom:1px solid #1e293d;vertical-align:middle;text-align:left}
+th{color:#8fa4c6;font-weight:600;font-size:11.5px;background:#101724}
+tr[data-net]:not(.nc){cursor:pointer}
+tr[data-net]:not(.nc):hover td{background:#1c2840}
+tr.on td{background:#25385e!important}
+tr.nc td{color:#58667e}
+td.pin{font-family:Consolas,monospace;white-space:nowrap;color:#fff}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:1px solid #ffffff33;flex-shrink:0}
+.chip{display:inline-flex;align-items:center;padding:1px 6px;border-radius:9px;background:#1c2840;cursor:pointer;white-space:nowrap;margin:1px 0;font-size:11.5px}
+.chip.on{background:#34508a;outline:1px solid #79abff}
+.rband{display:inline-flex;gap:2px;background:#d6b888;padding:2px 4px;border-radius:4px;border:1px solid #7c6440;vertical-align:middle}
+.rband i{display:inline-block;width:4px;height:10px;border-radius:1px}
+.rails{display:grid;grid-template-columns:46px 1fr;gap:5px 8px;align-items:center;margin-top:6px;font-size:12px}
+.rails .rb{font:700 11px Consolas,monospace;padding:2px 4px;border-radius:4px;border:1.5px solid #fff;color:#fff;cursor:pointer;text-align:center}
+.rails .rb.on{outline:2px solid #ffd43b}
+.search{width:100%;padding:6px 9px;border-radius:7px;border:1px solid var(--line);background:#0d131f;color:var(--ink);font:inherit;margin-bottom:8px}
+.search:focus{outline:none;border-color:var(--accent)}
+
+/* Stage 3D */
+#stage3d{position:relative;min-height:0;display:flex;flex-direction:column}
+#bar{display:flex;flex-wrap:wrap;gap:5px 8px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line);background:#101724;font-size:12px;flex-shrink:0}
+#bar .grp{display:flex;gap:4px;align-items:center;padding-right:6px;border-right:1px solid #1f2b42}
+#bar .grp:last-child{border-right:none}
+#bar label{display:flex;gap:4px;align-items:center;color:#c9d4e6;cursor:pointer;white-space:nowrap}
+.btn{background:#1f2d47;color:#e6ecf5;border:1px solid #32466b;border-radius:6px;padding:4px 8px;cursor:pointer;font:inherit;white-space:nowrap}
+.btn:hover{background:#2b3e61}
+.btn.on{background:#34508a;border-color:#79abff;color:#fff}
+.btn.sm{padding:3px 7px;font-size:11.5px}
+.btn.rail-b{font-weight:700;border-width:2px}
+input[type=range]{width:70px;accent-color:var(--accent);vertical-align:middle}
+
+#view3d{position:relative;flex:1;min-height:0}
+#view3d canvas{display:block;width:100%;height:100%}
+#loading3d{position:absolute;inset:0;display:grid;place-items:center;color:#9fb3d1;font-size:14px;background:#0f1522;z-index:10}
+
+/* Floating 3D labels */
+.lbl-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lbl3d{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;background:#0b1220dd;border:1px solid #3a4d74;color:#dfe8f7;font-size:11px;padding:1px 6px;border-radius:6px;white-space:nowrap}
+.lbl3d.sel{border-color:#ffd43b;color:#ffd43b}
+.plbl{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;background:#0b1220e8;border:1.5px solid #888;color:#fff;font:600 10px Consolas,monospace;padding:0 4px 0 5px;border-radius:5px;white-space:nowrap;display:flex;align-items:center;gap:4px}
+.plbl i{display:inline-block;width:6px;height:6px;border-radius:50%}
+.plbl.dim{opacity:.14}
+.rail{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;font:700 10.5px Consolas,monospace;padding:1px 5px;border-radius:4px;border:1.5px solid #fff;color:#fff;white-space:nowrap;box-shadow:0 1px 4px #0009}
+.rail.dim{opacity:.12}
+
+.tip3d{position:absolute;display:none;pointer-events:none;background:#0b1220f5;border:1px solid #476296;padding:6px 9px;border-radius:8px;font-size:12px;max-width:360px;z-index:5;box-shadow:0 6px 20px #0008}
+#info3d{position:absolute;left:12px;bottom:12px;max-width:390px;background:#0b1220f0;border:1px solid #3d5480;border-radius:10px;padding:9px 12px;font-size:12.5px;z-index:4;box-shadow:0 6px 24px #0008}
+#info3d p{margin:4px 0 7px;color:#c7d4e8}
+.ihead{display:flex;gap:8px;align-items:center}
+.refb{background:#ffd43b;color:#111;border-radius:5px;padding:0 6px;font-weight:700;font-family:Consolas,monospace}
+
+/* AQI Simulator floating pill */
+#simbar{position:absolute;right:12px;bottom:12px;background:#0b1220e8;border:1px solid #30456b;border-radius:10px;padding:6px 9px;display:flex;align-items:center;gap:6px;z-index:4;font-size:11.5px}
+.sdot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:3px}
+
+/* Bottom-side mirror banner */
+#botBanner{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:#3b2766ee;border:1px solid #845ef7;color:#f3e8ff;padding:5px 12px;border-radius:99px;font-size:12px;font-weight:600;display:none;z-index:4;pointer-events:none}
+
+@media (max-width:980px){
+  main{grid-template-columns:1fr;grid-template-rows:45vh 1fr}
+  #side{border-right:none;border-bottom:1px solid var(--line)}
+}
+</style>
+<script>
+// Toàn bộ dữ liệu toạ độ lỗ (pitch 2.54mm, cột 0..38, hàng 0..58) & đường đi dây đã kiểm tra khớp firmware tram_aqi.ino + so_do_chan.pdf
+window.BOARD = {
+  layout: {
+    U1: {"c": 19, "r": 10.5},
+    U6: {"c": 4, "r": 1, "n": 3},
+    U7: {"c": 5, "r": 33, "n": 4},
+    J1: {"pc": 12, "pr": [47, 48]},
+    J4: {"c": 16, "r": 2, "n": 8, "along": "x"},
+    J5: {"c": 1, "r": 25, "n": 6, "along": "x"},
+    R4: {"p": [10, 27, 10, 31], "v": "22k"},
+    R5: {"p": [12, 27, 12, 31], "v": "22k"},
+    R6: {"p": [1, 30, 5, 30], "v": "150"},
+    R7: {"p": [5, 19, 5, 23], "v": "22k"},
+    R8: {"p": [7, 19, 7, 23], "v": "22k"},
+    R10: {"p": [18, 23, 18, 27], "v": "220"},
+    R11: {"p": [21, 23, 21, 27], "v": "220"},
+    R12: {"p": [24, 23, 24, 27], "v": "100"},
+    R13: {"p": [19, 47, 23, 47], "v": "1k"},
+    D1: {"c": 17, "r": 21, "col": "#22dd55", "mm": 5},
+    D2: {"c": 20, "r": 21, "col": "#ffc61a", "mm": 5},
+    D3: {"c": 23, "r": 21, "col": "#2b6cff", "mm": 5},
+    D4: {"c": 24, "r": 47, "col": "#ff2a2a", "mm": 3},
+    C2: {"c": 1.5, "r": 27, "axis": "x", "dia": 6.3, "h": 11, "lab": "220µF"},
+    C10: {"c": 14, "r": 47.5, "axis": "z", "dia": 8, "h": 12, "lab": "470µF"}
+  },
+  routes: [
+    {"id": "t_5v_in", "step": 1, "label": "Thanh 5V mặt dưới: dây đỏ từ jack DC (L47) → C10 (+) → R13", "net": "+5V", "top": [], "trace": [[12, 47], [13, 47], [14, 47], [15, 47], [16, 47], [17, 47], [18, 47], [19, 47]], "ends": [{"pad": [12, 47], "drop": null, "who": ["J1", "+"]}, {"pad": [19, 47], "drop": null, "who": ["R13", "1"]}]},
+    {"id": "t_gnd_in", "step": 1, "label": "Thanh GND mặt dưới: dây đen từ jack DC (L48) → C10 (−)", "net": "GND", "top": [], "trace": [[12, 48], [13, 48], [14, 48], [15, 48], [16, 48], [17, 48]], "ends": [{"pad": [12, 48], "drop": null, "who": ["J1", "-"]}, {"pad": [17, 48], "drop": null, "who": ["BUSG", "bus"]}]},
+    {"id": "t_vpwr", "step": 1, "label": "R13 → LED đỏ D4 (+)", "net": "V_PWR", "top": [], "trace": [[23, 47], [24, 47]], "ends": [{"pad": [23, 47], "drop": null, "who": ["R13", "2"]}, {"pad": [24, 47], "drop": null, "who": ["D4", "A"]}]},
+    {"id": "w_d4k", "step": 1, "label": "LED đỏ D4 (−) → thanh GND", "net": "GND", "top": [[25.0, 48.0], [17.0, 48.0]], "ends": [{"pad": [25, 47], "drop": [25, 48], "who": ["D4", "K"], "bot": [[25, 47], [25, 48]]}, {"pad": [17, 48], "drop": [17, 48], "who": ["BUSG", "bus"]}]},
+    {"id": "w_gnd_esp1", "step": 2, "label": "GND chính ① : thanh GND (P48) → P31", "net": "GND", "top": [[16, 48], [16.5, 48], [16.5, 31], [16, 31]], "ends": [{"pad": [16, 48], "drop": [16, 48], "who": ["BUSG", "bus"]}, {"pad": [16, 31], "drop": [16, 31], "who": ["GNDN", "nút"]}]},
+    {"id": "w_gnd_esp2", "step": 2, "label": "GND chính ② : Q31 → X28 (Q31 nối P31 bằng thiếc)", "net": "GND", "top": [[17, 31], [17, 28.5], [24, 28.5], [24, 28]], "ends": [{"pad": [16, 31], "drop": [17, 31], "who": ["GNDN", "nút"], "bot": [[16, 31], [17, 31]]}, {"pad": [24, 28], "drop": [24, 28], "who": ["GNDN", "nút"]}]},
+    {"id": "w_gnd_esp3", "step": 2, "label": "GND chính ③ : Y28 → chân GND ESP32 (Y28 nối X28 bằng thiếc)", "net": "GND", "top": [[25, 28], [25.5, 28], [25.5, 17], [23, 17]], "ends": [{"pad": [24, 28], "drop": [25, 28], "who": ["GNDN", "nút"], "bot": [[24, 28], [25, 28]]}, {"pad": [23, 16], "drop": [23, 17], "who": ["U1", "GND_B"], "bot": [[23, 16], [23, 17]]}]},
+    {"id": "w_5v_esp", "step": 2, "label": "+5V chính: thanh 5V → chân 5V ESP32", "net": "+5V", "top": [[18.0, 47.0], [18.0, 29.5], [28.0, 29.5], [28.0, 17.0]], "ends": [{"pad": [18, 47], "drop": [18, 47], "who": ["BUS5", "bus"]}, {"pad": [28, 16], "drop": [28, 17], "who": ["U1", "5V"], "bot": [[28, 16], [28, 17]]}]},
+    {"id": "t_ledk_g", "step": 3, "label": "D1 (−) → R10", "net": "LEDK_G", "top": [], "trace": [[18, 21], [18, 22], [18, 23]], "ends": [{"pad": [18, 21], "drop": null, "who": ["D1", "K"]}, {"pad": [18, 23], "drop": null, "who": ["R10", "1"]}]},
+    {"id": "t_ledk_y", "step": 3, "label": "D2 (−) → R11", "net": "LEDK_Y", "top": [], "trace": [[21, 21], [21, 22], [21, 23]], "ends": [{"pad": [21, 21], "drop": null, "who": ["D2", "K"]}, {"pad": [21, 23], "drop": null, "who": ["R11", "1"]}]},
+    {"id": "t_ledk_b", "step": 3, "label": "D3 (−) → R12", "net": "LEDK_B", "top": [], "trace": [[24, 21], [24, 22], [24, 23]], "ends": [{"pad": [24, 21], "drop": null, "who": ["D3", "K"]}, {"pad": [24, 23], "drop": null, "who": ["R12", "1"]}]},
+    {"id": "w_led_g", "step": 3, "label": "GPIO25 → D1 xanh lá (+)", "net": "LED_G", "top": [[18.0, 17.0], [16.5, 17.0], [16.5, 20.0], [16.0, 20.0], [16.0, 21.0]], "ends": [{"pad": [18, 16], "drop": [18, 17], "who": ["U1", "GPIO25"], "bot": [[18, 16], [18, 17]]}, {"pad": [17, 21], "drop": [16, 21], "who": ["D1", "A"], "bot": [[17, 21], [16, 21]]}]},
+    {"id": "w_led_y", "step": 3, "label": "GPIO26 → D2 vàng (+)", "net": "LED_Y", "top": [[19.0, 17.0], [19.0, 21.0]], "ends": [{"pad": [19, 16], "drop": [19, 17], "who": ["U1", "GPIO26"], "bot": [[19, 16], [19, 17]]}, {"pad": [20, 21], "drop": [19, 21], "who": ["D2", "A"], "bot": [[20, 21], [19, 21]]}]},
+    {"id": "w_led_b", "step": 3, "label": "GPIO27 → D3 xanh dương (+)", "net": "LED_B", "top": [[20.0, 17.0], [22.0, 17.0], [22.0, 21.0]], "ends": [{"pad": [20, 16], "drop": [20, 17], "who": ["U1", "GPIO27"], "bot": [[20, 16], [20, 17]]}, {"pad": [23, 21], "drop": [22, 21], "who": ["D3", "A"], "bot": [[23, 21], [22, 21]]}]},
+    {"id": "t_ledgnd", "step": 3, "label": "Chân dưới R10 · R11 · R12 nối chung → X28 (GND chính)", "net": "GND", "top": [], "trace": [[18, 27], [19, 27], [20, 27], [21, 27], [22, 27], [23, 27], [24, 27], [24, 28]], "ends": [{"pad": [18, 27], "drop": null, "who": ["R10", "2"]}, {"pad": [24, 28], "drop": null, "who": ["GNDN", "nút"]}]},
+    {"id": "w_dht_gnd", "step": 4, "label": "DHT22 (−) → chân GND hàng trên ESP32", "net": "GND", "top": [[7.0, 1.0], [7.0, 5.0], [9.0, 5.0]], "ends": [{"pad": [6, 1], "drop": [7, 1], "who": ["U6", "GND"], "bot": [[6, 1], [7, 1]]}, {"pad": [10, 5], "drop": [9, 5], "who": ["U1", "GND_T1"], "bot": [[10, 5], [9, 5]]}]},
+    {"id": "w_dht_dat", "step": 4, "label": "GPIO14 → DHT22 OUT", "net": "DHT_DATA", "top": [[21.0, 15.0], [5.0, 15.0], [5.0, 2.0]], "ends": [{"pad": [21, 16], "drop": [21, 15], "who": ["U1", "GPIO14"], "bot": [[21, 16], [21, 15]]}, {"pad": [5, 1], "drop": [5, 2], "who": ["U6", "DATA"], "bot": [[5, 1], [5, 2]]}]},
+    {"id": "w_dht_3v3", "step": 4, "label": "3,3V: chân 3V3 ESP32 → DHT22 (+)", "net": "+3.3V", "top": [[9.0, 16.0], [4.0, 16.0], [4.0, 2.0]], "ends": [{"pad": [10, 16], "drop": [9, 16], "who": ["U1", "3V3"], "bot": [[10, 16], [9, 16]]}, {"pad": [4, 1], "drop": [4, 2], "who": ["U6", "VCC"], "bot": [[4, 1], [4, 2]]}]},
+    {"id": "t_mq_adc", "step": 5, "label": "Điểm giữa cầu chia R4 / R5", "net": "MQ_ADC", "top": [], "trace": [[10, 27], [11, 27], [12, 27]], "ends": [{"pad": [10, 27], "drop": null, "who": ["R4", "1"]}, {"pad": [12, 27], "drop": null, "who": ["R5", "1"]}]},
+    {"id": "w_mq_adc", "step": 5, "label": "Giữa R4/R5 → GPIO34", "net": "MQ_ADC", "top": [[12.0, 27.0], [12.0, 17.0], [14.0, 17.0]], "ends": [{"pad": [12, 27], "drop": null, "lap": true, "who": ["R5", "1"]}, {"pad": [14, 16], "drop": [14, 17], "who": ["U1", "GPIO34"], "bot": [[14, 16], [14, 17]]}]},
+    {"id": "w_mq_ao", "step": 5, "label": "MQ-135 AO → R4", "net": "MQ_AO", "top": [[5.0, 32.0], [5.0, 31.0], [10.0, 31.0]], "ends": [{"pad": [5, 33], "drop": [5, 32], "who": ["U7", "AO"], "bot": [[5, 33], [5, 32]]}, {"pad": [10, 31], "drop": null, "lap": true, "who": ["R4", "2"]}]},
+    {"id": "w_mq_5v", "step": 5, "label": "+5V nhánh trái: thanh 5V → MQ-135 VCC", "net": "+5V", "top": [[16.0, 47.0], [16.0, 46.5], [15.5, 46.5], [15.5, 32.0], [8.0, 32.0]], "ends": [{"pad": [16, 47], "drop": [16, 47], "who": ["BUS5", "bus"]}, {"pad": [8, 33], "drop": [8, 32], "who": ["U7", "VCC"], "bot": [[8, 33], [8, 32]]}]},
+    {"id": "t_gnd_mq", "step": 5, "label": "Nút GND hàng 31: chân dưới R5 → P31 (GND chính)", "net": "GND", "top": [], "trace": [[12, 31], [13, 31], [14, 31], [15, 31], [16, 31]], "ends": [{"pad": [12, 31], "drop": null, "who": ["R5", "2"]}, {"pad": [16, 31], "drop": null, "who": ["GNDN", "nút"]}]},
+    {"id": "w_mq_gnd", "step": 5, "label": "MQ-135 GND → M31 (nút GND hàng 31)", "net": "GND", "top": [[7, 32], [7, 31.5], [13, 31.5], [13, 31]], "ends": [{"pad": [7, 33], "drop": [7, 32], "who": ["U7", "GND"], "bot": [[7, 33], [7, 32]]}, {"pad": [13, 31], "drop": [13, 31], "who": ["GNDN", "nút"]}]},
+    {"id": "t_gp_vo", "step": 6, "label": "J5 ⑤ Vo → R7", "net": "GP_VO", "top": [], "trace": [[5, 25], [5, 24], [5, 23]], "ends": [{"pad": [5, 25], "drop": null, "who": ["J5", "VO"]}, {"pad": [5, 23], "drop": null, "who": ["R7", "2"]}]},
+    {"id": "t_pm_vo", "step": 6, "label": "Điểm giữa cầu chia R7 / R8", "net": "PM_VO", "top": [], "trace": [[5, 19], [6, 19], [7, 19]], "ends": [{"pad": [5, 19], "drop": null, "who": ["R7", "1"]}, {"pad": [7, 19], "drop": null, "who": ["R8", "1"]}]},
+    {"id": "t_vled1", "step": 6, "label": "J5 ① V-LED → C2 (+)", "net": "V_LED", "top": [], "trace": [[1, 25], [1, 26], [1, 27]], "ends": [{"pad": [1, 25], "drop": null, "who": ["J5", "VLED"]}, {"pad": [1, 27], "drop": null, "who": ["C2", "+"]}]},
+    {"id": "t_vled2", "step": 6, "label": "C2 (+) → R6", "net": "V_LED", "top": [], "trace": [[1, 27], [1, 28], [1, 29], [1, 30]], "ends": [{"pad": [1, 27], "drop": null, "who": ["C2", "+"]}, {"pad": [1, 30], "drop": null, "who": ["R6", "1"]}]},
+    {"id": "t_gp_gnd", "step": 6, "label": "J5 ② LED-GND → C2 (−)", "net": "GND", "top": [], "trace": [[2, 25], [2, 26], [2, 27]], "ends": [{"pad": [2, 25], "drop": null, "who": ["J5", "LEDG"]}, {"pad": [2, 27], "drop": null, "who": ["C2", "-"]}]},
+    {"id": "t_gp_gnd2", "step": 6, "label": "J5 ④ S-GND → C2 (−) (chung đất cảm biến)", "net": "GND", "top": [], "trace": [[4, 25], [4, 26], [4, 27], [3, 27], [2, 27]], "ends": [{"pad": [4, 25], "drop": null, "who": ["J5", "SG"]}, {"pad": [2, 27], "drop": null, "who": ["C2", "-"]}]},
+    {"id": "w_pm_vo", "step": 6, "label": "Giữa R7/R8 → GPIO32", "net": "PM_VO", "top": [[7.0, 19.0], [7.0, 18.5], [15.0, 18.5], [15.0, 17.0], [16.0, 17.0]], "ends": [{"pad": [7, 19], "drop": null, "lap": true, "who": ["R8", "1"]}, {"pad": [16, 16], "drop": [16, 17], "who": ["U1", "GPIO32"], "bot": [[16, 16], [16, 17]]}]},
+    {"id": "w_pm_led", "step": 6, "label": "J5 ③ LED → GPIO4", "net": "PM_LED", "top": [[3.0, 24.0], [3.0, 6.5], [22.0, 6.5], [22.0, 6.0]], "ends": [{"pad": [3, 25], "drop": [3, 24], "who": ["J5", "LED"], "bot": [[3, 25], [3, 24]]}, {"pad": [22, 5], "drop": [22, 6], "who": ["U1", "GPIO4"], "bot": [[22, 5], [22, 6]]}]},
+    {"id": "w_gp_5v", "step": 6, "label": "J5 ⑥ Vcc → R6 (+5V) qua E29", "net": "+5V", "top": [[6, 26], [6, 29], [5, 29]], "ends": [{"pad": [6, 25], "drop": [6, 26], "who": ["J5", "VCC"], "bot": [[6, 25], [6, 26]]}, {"pad": [5, 30], "drop": [5, 29], "who": ["R6", "2"], "bot": [[5, 30], [5, 29]]}]},
+    {"id": "w_r6_5v", "step": 6, "label": "R6 (+5V) → I33, nối chân VCC MQ-135", "net": "+5V", "top": [[5, 30], [5, 30.5], [4, 30.5], [4, 34], [9, 34], [9, 33]], "ends": [{"pad": [5, 30], "drop": null, "lap": true, "who": ["R6", "2"]}, {"pad": [8, 33], "drop": [9, 33], "who": ["U7", "VCC"], "bot": [[8, 33], [9, 33]]}]},
+    {"id": "w_gp_sg", "step": 6, "label": "J5 ④ S-GND → chân dưới R8", "net": "GND", "top": [[4.0, 24.0], [4.0, 23.5], [7.0, 23.5], [7.0, 23.0]], "ends": [{"pad": [4, 25], "drop": [4, 24], "who": ["J5", "SG"], "bot": [[4, 25], [4, 24]]}, {"pad": [7, 23], "drop": null, "lap": true, "who": ["R8", "2"]}]},
+    {"id": "w_r8_gnd", "step": 6, "label": "Chân dưới R8 (H23) → K31 (nút GND hàng 31)", "net": "GND", "top": [[8, 23], [10.5, 23], [10.5, 30.5], [11, 30.5], [11, 31]], "ends": [{"pad": [7, 23], "drop": [8, 23], "who": ["R8", "2"], "bot": [[7, 23], [8, 23]]}, {"pad": [12, 31], "drop": [11, 31], "who": ["R5", "2"], "bot": [[12, 31], [11, 31]]}]},
+    {"id": "t_tft_gnd", "step": 7, "label": "J4 GND → chân GND hàng trên ESP32", "net": "GND", "top": [], "trace": [[16, 2], [16, 3], [16, 4], [16, 5]], "ends": [{"pad": [16, 2], "drop": null, "who": ["J4", "GND"]}, {"pad": [16, 5], "drop": null, "who": ["U1", "GND_T2"]}]},
+    {"id": "t_tft_sck", "step": 7, "label": "J4 SCL → GPIO18", "net": "TFT_SCK", "top": [], "trace": [[18, 2], [18, 3], [18, 4], [18, 5]], "ends": [{"pad": [18, 2], "drop": null, "who": ["J4", "SCL"]}, {"pad": [18, 5], "drop": null, "who": ["U1", "GPIO18"]}]},
+    {"id": "t_tft_rst", "step": 7, "label": "J4 RST → GPIO17", "net": "TFT_RST", "top": [], "trace": [[20, 2], [20, 3], [20, 4], [20, 5]], "ends": [{"pad": [20, 2], "drop": null, "who": ["J4", "RST"]}, {"pad": [20, 5], "drop": null, "who": ["U1", "GPIO17"]}]},
+    {"id": "t_tft_dc", "step": 7, "label": "J4 DC → GPIO16", "net": "TFT_DC", "top": [], "trace": [[21, 2], [21, 3], [21, 4], [21, 5]], "ends": [{"pad": [21, 2], "drop": null, "who": ["J4", "DC"]}, {"pad": [21, 5], "drop": null, "who": ["U1", "GPIO16"]}]},
+    {"id": "w_tft_mosi", "step": 7, "label": "GPIO23 → J4 SDA", "net": "TFT_MOSI", "top": [[11.0, 4.0], [11.0, 3.5], [19.0, 3.5], [19.0, 3.0]], "ends": [{"pad": [11, 5], "drop": [11, 4], "who": ["U1", "GPIO23"], "bot": [[11, 5], [11, 4]]}, {"pad": [19, 2], "drop": [19, 3], "who": ["J4", "SDA"], "bot": [[19, 2], [19, 3]]}]},
+    {"id": "w_tft_cs", "step": 7, "label": "GPIO5 → J4 CS", "net": "TFT_CS", "top": [[19.0, 4.0], [19.5, 4.0], [19.5, 3.5], [22.0, 3.5], [22.0, 3.0]], "ends": [{"pad": [19, 5], "drop": [19, 4], "who": ["U1", "GPIO5"], "bot": [[19, 5], [19, 4]]}, {"pad": [22, 2], "drop": [22, 3], "who": ["J4", "CS"], "bot": [[22, 2], [22, 3]]}]},
+    {"id": "w_tft_blk", "step": 7, "label": "J4 BLK (đèn nền) → R01, nối J4 VCC bằng thiếc", "net": "+3.3V", "top": [[23, 1], [18, 1]], "ends": [{"pad": [23, 2], "drop": [23, 1], "who": ["J4", "BLK"], "bot": [[23, 2], [23, 1]]}, {"pad": [17, 2], "drop": [18, 1], "who": ["J4", "VCC"], "bot": [[17, 1], [18, 1]]}]},
+    {"id": "w_tft_vcc", "step": 7, "label": "J4 VCC → C01, nối DHT22 (+) (3,3V)", "net": "+3.3V", "top": [[17, 1], [7.5, 1], [7.5, 0], [3, 0], [3, 1]], "ends": [{"pad": [17, 2], "drop": [17, 1], "who": ["J4", "VCC"], "bot": [[17, 2], [17, 1]]}, {"pad": [4, 1], "drop": [3, 1], "who": ["U6", "VCC"], "bot": [[4, 1], [3, 1]]}]}
+  ],
+  pins: {
+    U1: [
+      { pin: "GND", c: 10, r: 5, net: "GND" },
+      { pin: "GPIO23", c: 11, r: 5, net: "TFT_MOSI" },
+      { pin: "GPIO22", c: 12, r: 5, net: null },
+      { pin: "TX", c: 13, r: 5, net: null },
+      { pin: "RX", c: 14, r: 5, net: null },
+      { pin: "GPIO21", c: 15, r: 5, net: null },
+      { pin: "GND", c: 16, r: 5, net: "GND" },
+      { pin: "GPIO19", c: 17, r: 5, net: null },
+      { pin: "GPIO18", c: 18, r: 5, net: "TFT_SCK" },
+      { pin: "GPIO5", c: 19, r: 5, net: "TFT_CS" },
+      { pin: "GPIO17", c: 20, r: 5, net: "TFT_RST" },
+      { pin: "GPIO16", c: 21, r: 5, net: "TFT_DC" },
+      { pin: "GPIO4", c: 22, r: 5, net: "PM_LED" },
+      { pin: "GPIO0", c: 23, r: 5, net: null },
+      { pin: "GPIO2", c: 24, r: 5, net: null },
+      { pin: "GPIO15", c: 25, r: 5, net: null },
+      { pin: "D1", c: 26, r: 5, net: null },
+      { pin: "D0", c: 27, r: 5, net: null },
+      { pin: "CLK", c: 28, r: 5, net: null },
+      { pin: "3V3", c: 10, r: 16, net: "+3.3V" },
+      { pin: "EN", c: 11, r: 16, net: null },
+      { pin: "VP", c: 12, r: 16, net: null },
+      { pin: "VN", c: 13, r: 16, net: null },
+      { pin: "GPIO34", c: 14, r: 16, net: "MQ_ADC" },
+      { pin: "GPIO35", c: 15, r: 16, net: null },
+      { pin: "GPIO32", c: 16, r: 16, net: "PM_VO" },
+      { pin: "GPIO33", c: 17, r: 16, net: null },
+      { pin: "GPIO25", c: 18, r: 16, net: "LED_G" },
+      { pin: "GPIO26", c: 19, r: 16, net: "LED_Y" },
+      { pin: "GPIO27", c: 20, r: 16, net: "LED_B" },
+      { pin: "GPIO14", c: 21, r: 16, net: "DHT_DATA" },
+      { pin: "GPIO12", c: 22, r: 16, net: null },
+      { pin: "GND", c: 23, r: 16, net: "GND" },
+      { pin: "GPIO13", c: 24, r: 16, net: null },
+      { pin: "D2", c: 25, r: 16, net: null },
+      { pin: "D3", c: 26, r: 16, net: null },
+      { pin: "CMD", c: 27, r: 16, net: null },
+      { pin: "5V", c: 28, r: 16, net: "+5V" }
+    ],
+    J4: [
+      { pin: "GND", c: 16, r: 2, net: "GND" },
+      { pin: "VCC", c: 17, r: 2, net: "+3.3V" },
+      { pin: "SCL", c: 18, r: 2, net: "TFT_SCK" },
+      { pin: "SDA", c: 19, r: 2, net: "TFT_MOSI" },
+      { pin: "RST", c: 20, r: 2, net: "TFT_RST" },
+      { pin: "DC", c: 21, r: 2, net: "TFT_DC" },
+      { pin: "CS", c: 22, r: 2, net: "TFT_CS" },
+      { pin: "BLK", c: 23, r: 2, net: "+3.3V" }
+    ],
+    J5: [
+      { pin: "VLED", c: 1, r: 25, net: "V_LED" },
+      { pin: "LEDG", c: 2, r: 25, net: "GND" },
+      { pin: "LED", c: 3, r: 25, net: "PM_LED" },
+      { pin: "SG", c: 4, r: 25, net: "GND" },
+      { pin: "VO", c: 5, r: 25, net: "GP_VO" },
+      { pin: "VCC", c: 6, r: 25, net: "+5V" }
+    ],
+    U6: [
+      { pin: "VCC", c: 4, r: 1, net: "+3.3V" },
+      { pin: "DATA", c: 5, r: 1, net: "DHT_DATA" },
+      { pin: "GND", c: 6, r: 1, net: "GND" }
+    ],
+    U7: [
+      { pin: "AO", c: 5, r: 33, net: "MQ_AO" },
+      { pin: "DO", c: 6, r: 33, net: null },
+      { pin: "GND", c: 7, r: 33, net: "GND" },
+      { pin: "VCC", c: 8, r: 33, net: "+5V" }
+    ],
+    J1: [
+      { pin: "+", c: 12, r: 47, net: "+5V" },
+      { pin: "-", c: 12, r: 48, net: "GND" }
+    ]
+  },
+  parts: [
+    { ref: "R4", val: "22k", nets: ["MQ_ADC", "MQ_AO"], pos: "J27–J31" },
+    { ref: "R5", val: "22k", nets: ["MQ_ADC", "GND"], pos: "L27–L31" },
+    { ref: "R6", val: "150", nets: ["V_LED", "+5V"], pos: "A30–E30" },
+    { ref: "R7", val: "22k", nets: ["PM_VO", "GP_VO"], pos: "E19–E23" },
+    { ref: "R8", val: "22k", nets: ["PM_VO", "GND"], pos: "G19–G23" },
+    { ref: "R10", val: "220", nets: ["LEDK_G", "GND"], pos: "R23–R27" },
+    { ref: "R11", val: "220", nets: ["LEDK_Y", "GND"], pos: "U23–U27" },
+    { ref: "R12", val: "100", nets: ["LEDK_B", "GND"], pos: "X23–X27" },
+    { ref: "R13", val: "1k", nets: ["+5V", "V_PWR"], pos: "S47–W47" },
+    { ref: "D1", val: "LED 5mm Xanh lá", nets: ["LED_G", "LEDK_G"], pos: "Q21 (+) · R21 (−)" },
+    { ref: "D2", val: "LED 5mm Vàng", nets: ["LED_Y", "LEDK_Y"], pos: "T21 (+) · U21 (−)" },
+    { ref: "D3", val: "LED 5mm Xanh dương", nets: ["LED_B", "LEDK_B"], pos: "W21 (+) · X21 (−)" },
+    { ref: "D4", val: "LED 3mm Đỏ nguồn", nets: ["V_PWR", "GND"], pos: "X47 (+) · Y47 (−)" },
+    { ref: "C2", val: "220µF", nets: ["V_LED", "GND"], pos: "A27 (+) · B27 (−)" },
+    { ref: "C10", val: "470µF", nets: ["+5V", "GND"], pos: "N47 (+) · N48 (−)" }
+  ],
+  jumpers: [
+    { at: [12.0, 18.5], over: "PM_VO", under: "MQ_ADC", id: "JP1" },
+    { at: [4.0, 6.5], over: "PM_LED", under: "+3.3V", id: "JP2" },
+    { at: [5.0, 6.5], over: "PM_LED", under: "DHT_DATA", id: "JP3" }
+  ],
+  netcol: {
+    "+5V": "#e03131", "+3.3V": "#f08c00", "GND": "#1f2329",
+    "MQ_ADC": "#0ca678", "MQ_AO": "#a66c43", "PM_VO": "#7048e8", "GP_VO": "#c48a5a",
+    "PM_LED": "#d6336c", "DHT_DATA": "#f2c200", "TFT_SCK": "#5c940d", "TFT_MOSI": "#1098ad",
+    "TFT_CS": "#e8590c", "TFT_DC": "#5c6670", "TFT_RST": "#a61e4d",
+    "LED_G": "#2f9e44", "LED_Y": "#e6b800", "LED_B": "#1c7ed6",
+    "LEDK_G": "#8ce99a", "LEDK_Y": "#ffe066", "LEDK_B": "#74c0fc",
+    "V_LED": "#adb5bd", "V_PWR": "#ff8787"
+  }
+};
+</script>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<header>
+  <div class="h-left">
+    <h1>Trạm quan trắc AQI · ESP32</h1>
+    <span class="badge">Bo đục lỗ 10 × 15 cm (36 × 48 lỗ) · Rev 3.3 · nguồn 5 V</span>
+  </div>
+  <div class="h-right">
+    <div class="prog-wrap" title="Tiến độ hàn dây (tự lưu trong trình duyệt)">
+      <span id="progTxt">0 / 0 dây</span>
+      <div class="prog-bar"><div class="prog-fill" id="progFill"></div></div>
+      <button class="btn sm" id="bResetCheck" title="Xoá đánh dấu đã hàn">Đặt lại</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <aside id="side">
+    <div class="tabs">
+      <button class="tab on" data-tab="steps">1. Lắp theo từng khối</button>
+      <button class="tab" data-tab="pins">2. Sơ đồ chân</button>
+      <button class="tab" data-tab="bom">3. Linh kiện &amp; Test</button>
+    </div>
+
+    <!-- TAB 1: STEP-BY-STEP WIRING WIZARD -->
+    <div class="tab-body on" id="tab-steps">
+      <div class="step-pills" id="stepPills"></div>
+      <div class="step-nav">
+        <button class="btn sm" id="bPrev">← Khối trước</button>
+        <button class="btn sm" id="bAllSteps">Xem tất cả</button>
+        <button class="btn sm" id="bNext">Khối sau →</button>
+      </div>
+      <div class="card" id="stepCard"></div>
+      <div class="card">
+        <h3>Ghi chú cách đọc dây 3D</h3>
+        <ul style="margin:4px 0 0;padding-left:16px;font-size:12px;color:#b8c6dc">
+          <li><b>Toạ độ lỗ = chữ cột + số hàng</b>, đúng như in trên bo thật: cột A…Z rồi A'…J' (36 cột), hàng 01…48. Ví dụ <b>B'16</b> = cột B thứ hai, hàng 16.</li>
+          <li><b>Dây bọc màu mặt trên</b>: màu theo từng tín hiệu. Chỗ dây vồng lên là bắt chéo (JP1–JP3), có vỏ cách điện.</li>
+          <li><b>Vòng màu quanh lỗ</b> (không có dây): các lỗ đó nối với nhau bằng <b>cầu thiếc mặt dưới</b>.</li>
+          <li><b>Giọt thiếc trên chân</b> điện trở / LED: quấn hàn trực tiếp vào chân linh kiện.</li>
+          <li><b>Đầu dây chui xuống lỗ</b>: mặt dưới chỉ cần 1 cầu thiếc ngắn nối sang chân rào cái (bấm nút <b>Mặt hàn</b> để xem).</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- TAB 2: PINOUT & NET INSPECTOR -->
+    <div class="tab-body" id="tab-pins">
+      <div class="card">
+        <h3>Đường nguồn chính <small class="muted">bấm để lọc</small></h3>
+        <div class="rails">
+          <span class="rb" data-rail="+5V" style="background:#e03131">5V</span><span>Adapter 5V → L47 → thanh thiếc hàng 47 → ESP32 5V, MQ-135, GP2Y, R6, R13</span>
+          <span class="rb" data-rail="+3.3V" style="background:#f08c00">3,3V</span><span>ESP32 3V3 → TFT (VCC, BLK), DHT22 (+)</span>
+          <span class="rb" data-rail="GND" style="background:#1f2329">GND</span><span>Dây đen adapter → L48 → thanh thiếc hàng 48 → tất cả GND</span>
+        </div>
+      </div>
+      <input class="search" id="pinSearch" placeholder="Tìm nhanh chân GPIO, linh kiện (vd: GPIO34, R7, TFT)...">
+      <div id="pins"></div>
+    </div>
+
+    <!-- TAB 3: BOM & PRE-POWER CHECKLIST -->
+    <div class="tab-body" id="tab-bom">
+      <div class="warn-box">
+        <b>QUAN TRỌNG TRƯỚC KHI CẮM ESP32:</b><br>
+        1. Chỉ dùng <b>adapter 5V</b> (bo không có mạch hạ áp). Đo cực jack: dây vào <b>L47 phải là (+)</b>, L48 là (−); đo được <b>4,9 – 5,2 V</b>.<br>
+        2. Đo thông mạch giữa <b>+5V và GND</b>, <b>+3.3V và GND</b> phải <b>KHÔNG chập</b>.<br>
+        3. Kiểm tra cực tụ <b>C2 (220µF)</b> và <b>C10 (470µF)</b>: vạch trắng (−) về GND.<br>
+        4. DHT22 cấp <b>3.3V</b> (KHÔNG cấp 5V). Cáp GP2Y đếm theo thứ tự <b>①–⑥</b>, dây đen thường là ⑤ Vo (không phải GND).
+      </div>
+      <div class="card">
+        <h3>Bảng mã màu điện trở (5% thân vàng nhạt)</h3>
+        <table>
+          <thead><tr><th>Linh kiện</th><th>Giá trị</th><th>Vạch màu</th><th>Chức năng</th></tr></thead>
+          <tbody id="bomRes"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3>Danh sách module &amp; linh kiện</h3>
+        <table>
+          <thead><tr><th>Ký hiệu</th><th>Tên linh kiện</th><th>SL</th><th>Vị trí lỗ</th></tr></thead>
+          <tbody>
+            <tr><td class="pin">U1</td><td>ESP32 DevKit 38P USB-C (ESP-32D) + 2 rào cái 1×19</td><td>1</td><td class="muted">J05–B'05 &amp; J16–B'16</td></tr>
+            <tr><td class="pin">J1</td><td>Adapter 5V + jack DC cái 5.5×2.1 có cầu vít</td><td>1</td><td class="muted">dây vào L47 (+) / L48 (−)</td></tr>
+            <tr><td class="pin">U5 / J4</td><td>Màn hình TFT 1.8" ST7735 (gắn nắp) + rào cái 1×8</td><td>1</td><td class="muted">P02–W02</td></tr>
+            <tr><td class="pin">U8 / J5</td><td>Cảm biến bụi GP2Y1014AU0F + rào cái 1×6</td><td>1</td><td class="muted">A25–F25</td></tr>
+            <tr><td class="pin">U6</td><td>Module DHT22 (AM2302 3 chân) + rào cái 1×3</td><td>1</td><td class="muted">D01–F01</td></tr>
+            <tr><td class="pin">U7</td><td>Module khí MQ-135 + rào cái 1×4</td><td>1</td><td class="muted">E33–H33</td></tr>
+            <tr><td class="pin">C2</td><td>Tụ hoá 220µF / 16V (cấp xung LED GP2Y)</td><td>1</td><td class="muted">A27 (+) · B27 (−)</td></tr>
+            <tr><td class="pin">C10</td><td>Tụ hoá 470µF / 16V (lọc nguồn 5V)</td><td>1</td><td class="muted">N47 (+) · N48 (−)</td></tr>
+            <tr><td class="pin">D1–D3</td><td>LED 5mm: Xanh lá, Vàng, Xanh dương</td><td>3</td><td class="muted">Q21–X21</td></tr>
+            <tr><td class="pin">D4</td><td>LED 3mm Đỏ (báo nguồn 5V)</td><td>1</td><td class="muted">X47 (+) · Y47 (−)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3>Kích thước vỏ hộp in 3D (khớp file CAD)</h3>
+        <div style="font-size:12px;color:#b8c6dc">
+          File <code>cad/hop_de.stl</code> &amp; <code>cad/hop_nap.stl</code>:<br>
+          • Đế hộp: <b>129 × 169 × 38.1 mm</b> (dư 25.5mm bên trái đặt GP2Y1014)<br>
+          • Nắp hộp: gắn màn hình TFT 1.8" &amp; lỗ thoát khí cảm biến<br>
+          • Bật ô <b>“Vỏ hộp 3D”</b> trên thanh công cụ để xem trực quan vị trí bo trong hộp!
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <section id="stage3d">
+    <div id="bar">
+      <div class="grp">
+        <button class="btn sm" data-view="persp">Phối cảnh</button>
+        <button class="btn sm" data-view="top">Trên (2D)</button>
+        <button class="btn sm" data-view="bottom" style="border-color:#845ef7">Mặt hàn (Dưới)</button>
+        <button class="btn sm" data-view="esp">ESP32</button>
+        <button class="btn sm" data-view="sensors">Cảm biến</button>
+        <button class="btn sm" data-view="leds">LED</button>
+        <button class="btn sm" data-view="power">Nguồn</button>
+      </div>
+      <div class="grp">
+        <button class="btn sm rail-b" data-rail="+5V" style="border-color:#e03131">5V</button>
+        <button class="btn sm rail-b" data-rail="+3.3V" style="border-color:#f08c00">3,3V</button>
+        <button class="btn sm rail-b" data-rail="GND" style="border-color:#777">GND</button>
+      </div>
+      <div class="grp">
+        <label title="Nhấc ESP32, DHT22, MQ-135 lên khỏi rào cái để soi dây bên dưới">
+          Bóc tách: <input type="range" id="sExplode" min="0" max="100" value="0">
+        </label>
+        <label><input type="checkbox" id="tCase">Vỏ hộp 3D</label>
+        <label><input type="checkbox" id="tExt" checked>TFT+GP2Y</label>
+        <label><input type="checkbox" id="tPin" checked>Chân ESP</label>
+        <label><input type="checkbox" id="tRail" checked>Nhãn nguồn</label>
+        <label><input type="checkbox" id="tLbl">Nhãn LK</label>
+        <label><input type="checkbox" id="tBot" checked>Mối hàn dưới</label>
+        <label><input type="checkbox" id="tXray">X-Ray</label>
+      </div>
+      <div class="grp">
+        <label title="Tắt đổ bóng cho máy yếu"><input type="checkbox" id="tLite">Nhẹ</label>
+        <button class="btn sm" id="bShot">Lưu ảnh</button>
+        <button class="btn sm" id="bFull">Toàn màn hình</button>
+      </div>
+    </div>
+
+    <div id="view3d">
+      <div id="loading3d">Đang tải mô hình 3D Three.js… (cần Internet lần đầu)</div>
+      <div id="botBanner">Đang nhìn MẶT HÀN (Mặt dưới bo — đã lật gương giống khi úp bo để hàn)</div>
+      <div id="info3d" style="display:none"></div>
+      <div id="simbar">
+        <span class="muted">Mô phỏng PM2.5:</span>
+        <button class="btn sm on" data-sim="good"><span class="sdot" style="background:#22dd55"></span>An toàn</button>
+        <button class="btn sm" data-sim="mod"><span class="sdot" style="background:#ffc61a"></span>Nguy cơ</button>
+        <button class="btn sm" data-sim="bad"><span class="sdot" style="background:#2b6cff"></span>Nguy hiểm</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const BD = window.BOARD;
+const LAY = BD.layout, ROUTES = BD.routes, JUMPERS = BD.jumpers, COL = BD.netcol;
+const PITCH = 2.54;
+// Bo thật 10×15 cm: 36 cột (A…Z, A'…J') × 48 hàng (01…48); lỗ A01 cách mép trái 5,55 mm, mép trên 11 mm
+const NCOL = 36, NROW = 48;
+const hx = c => 3.01 + c * PITCH - 50;
+const hz = r => 8.46 + r * PITCH - 75;
+const colName = c => (c <= 26 ? String.fromCharCode(64 + c) : String.fromCharCode(38 + c) + "'");
+const holeName = (c, r) => `${colName(c)}${String(r).padStart(2, '0')}`;
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const H = (c, r, y = 0) => V(hx(c), y, hz(r));
+const $ = s => document.querySelector(s);
+
+// ------------------------------------------------------------------ Renderer & Scene
+const host = $('#view3d');
+const LITE = /[?&]lite=1/.test(location.search) || localStorage.getItem('aqi3d_lite_v3') === '1';
+function fail3d(msg) {
+  const el = $('#loading3d') || host.appendChild(Object.assign(document.createElement('div'), { id: 'loading3d' }));
+  el.innerHTML = `<div style="max-width:520px;text-align:center;line-height:1.6">${msg}</div>`;
+}
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: !LITE, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+} catch (e) {
+  fail3d('<b>Trình duyệt không hỗ trợ WebGL.</b> Hãy bật Tăng tốc phần cứng (Hardware Acceleration).');
+  throw e;
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, LITE ? 1 : 2));
+renderer.shadowMap.enabled = !LITE;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+host.appendChild(renderer.domElement);
+
+const labelLayer = document.createElement('div');
+labelLayer.className = 'lbl-layer';
+host.appendChild(labelLayer);
+const tip = document.createElement('div');
+tip.className = 'tip3d';
+host.appendChild(tip);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0c111b);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.85;
+
+const camera = new THREE.PerspectiveCamera(36, 1, 1, 6000);
+camera.position.set(62, 185, 165);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.minDistance = 20;
+controls.maxDistance = 950;
+
+scene.add(new THREE.HemisphereLight(0xf0f5ff, 0x1a1f2b, 0.55));
+const sun = new THREE.DirectionalLight(0xfffaf0, 2.4);
+sun.position.set(140, 290, 150);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -210, right: 210, top: 210, bottom: -210, near: 20, far: 850 });
+sun.shadow.bias = -0.00035;
+sun.shadow.normalBias = 0.04;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0x8fb2ff, 0.75);
+fill.position.set(-190, 130, -140);
+scene.add(fill);
+const rimLight = new THREE.DirectionalLight(0xffe6c2, 0.5);
+rimLight.position.set(-40, 90, 220);
+scene.add(rimLight);
+
+// Mặt bàn làm việc tĩnh điện (ESD mat texture)
+const matTex = ctex(512, 512, (g, w, h) => {
+  g.fillStyle = '#18212e'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(130,170,220,0.08)'; g.lineWidth = 1;
+  for (let i = 0; i <= w; i += 32) {
+    g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.stroke();
+    g.beginPath(); g.moveTo(0, i); g.lineTo(w, i); g.stroke();
+  }
+  g.strokeStyle = 'rgba(130,170,220,0.16)'; g.lineWidth = 1.5;
+  for (let i = 0; i <= w; i += 128) {
+    g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.stroke();
+    g.beginPath(); g.moveTo(0, i); g.lineTo(w, i); g.stroke();
+  }
+});
+matTex.wrapS = matTex.wrapT = THREE.RepeatWrapping;
+matTex.repeat.set(16, 16);
+const table = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.MeshStandardMaterial({ map: matTex, roughness: 0.88, metalness: 0.05 }));
+table.rotation.x = -Math.PI / 2;
+table.position.y = -12.6;
+table.receiveShadow = true;
+scene.add(table);
+
+// ------------------------------------------------------------------ Materials & Helpers
+const std = (color, roughness = 0.5, metalness = 0, extra = {}) =>
+  new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
+const M = {
+  black: std(0x181a1e, 0.48), plastic: std(0x212328, 0.52), pcbBlack: std(0x14161a, 0.36, 0.05),
+  pcbBlue: std(0x1652a8, 0.34, 0.08), metal: std(0xe4e8ee, 0.18, 0.96), brushed: std(0xd2d7de, 0.32, 0.92),
+  tin: std(0xd0d5dc, 0.22, 0.95), gold: std(0xe0b24c, 0.22, 0.98), brass: std(0xd1a444, 0.28, 0.94),
+  copper: std(0xc87d3a, 0.3, 0.92), white: std(0xf2f3f0, 0.42), dark: std(0x0a0b0e, 0.65),
+  bakelite: std(0x3a281d, 0.52), blueTrim: std(0x1f62d6, 0.35), ferrite: std(0x26282c, 0.62, 0.12),
+  lead: std(0xc8cdd4, 0.22, 0.95), kapton: std(0xc87518, 0.3, 0.15), smdCap: std(0x9e784c, 0.4),
+};
+const GEO = { blob: new THREE.SphereGeometry(0.95, 12, 8) };
+
+function ctex(w, h, draw) {
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  draw(cv.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  t.userData.canvas = cv;
+  return t;
+}
+function shadowed(o) {
+  o.traverse(m => {
+    if (!m.isMesh) return;
+    if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+    m.castShadow = !LITE && m.geometry.boundingSphere.radius > 2.2;
+    m.receiveShadow = !LITE && m.geometry.boundingSphere.radius > 2.2;
+  });
+  return o;
+}
+function mesh(geo, mat, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; }
+function box(w, h, d, mat, x, y, z) { return mesh(new THREE.BoxGeometry(w, h, d), mat, x, y, z); }
+function rbox(w, h, d, r, mat, x, y, z) { return mesh(new RoundedBoxGeometry(w, h, d, 3, r), mat, x, y, z); }
+function cyl(rt, rb, h, mat, x, y, z, seg = 24) { return mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat, x, y, z); }
+function rod(a, b, r, mat) {
+  const d = new THREE.Vector3().subVectors(b, a);
+  const L = d.length();
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 8), mat);
+  m.position.copy(a).addScaledVector(d, 0.5);
+  m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize());
+  return m;
+}
+function polyRod(g, pts, r, mat) { for (let i = 0; i < pts.length - 1; i++) g.add(rod(pts[i], pts[i + 1], r, mat)); }
+function blob(g, x, z) { const s = new THREE.Mesh(GEO.blob, M.tin); s.position.set(x, -1.95, z); s.scale.set(1, 0.55, 1); g.add(s); }
+function labelPlane(w, h, draw, x, y, z, rotX = -Math.PI / 2) {
+  const t = ctex(Math.round(w * 20), Math.round(h * 20), draw);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.6 }));
+  m.position.set(x, y, z); m.rotation.x = rotX;
+  return m;
+}
+const exParts = [];
+function ex(o, dx, dy, dz) {
+  o.userData.ex = V(dx, dy, dz);
+  exParts.push(o);
+  return o;
+}
+
+// ------------------------------------------------------------------ Perfboard 10x15cm (FR-4 thực tế + metalness/roughness map)
+function boardTexture(bottom) {
+  return ctex(1000, 1500, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, w, h);
+    gr.addColorStop(0, bottom ? '#2c6b47' : '#2f7a4d');
+    gr.addColorStop(0.5, bottom ? '#286342' : '#2b7148');
+    gr.addColorStop(1, bottom ? '#235a3b' : '#276843');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    // Sợi thuỷ tinh FR-4 rất mịn
+    g.strokeStyle = 'rgba(255,255,255,0.035)'; g.lineWidth = 1;
+    for (let i = 0; i < w; i += 6) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.stroke(); }
+    for (let i = 0; i < h; i += 6) { g.beginPath(); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); }
+    const X = c => (3.01 + c * PITCH) * 10, Y = r => (8.46 + r * PITCH) * 10;
+    // Khung lụa trắng chia ô 4×4 lỗ giống bo thật
+    if (!bottom) {
+      g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 1.5;
+      for (let c = 1; c <= NCOL; c += 4) for (let r = 1; r <= NROW; r += 4)
+        g.strokeRect(X(c - 0.5) + 2, Y(r - 0.5) + 2, 4 * PITCH * 10 - 4, 4 * PITCH * 10 - 4);
+    }
+    // Lỗ hàn 36 × 48, pad thiếc bạc
+    for (let c = 1; c <= NCOL; c++) for (let r = 1; r <= NROW; r++) {
+      const x = X(c), y = Y(r);
+      g.fillStyle = bottom ? '#c9cfd6' : '#bfc6cc';
+      g.beginPath(); g.arc(x, y, bottom ? 9.2 : 8.2, 0, 7); g.fill();
+      g.fillStyle = bottom ? '#eef2f6' : '#dfe4e8';
+      g.beginPath(); g.arc(x - 1.4, y - 1.4, 5.0, 0, 7); g.fill();
+      g.fillStyle = '#121410';
+      g.beginPath(); g.arc(x, y, 4.1, 0, 7); g.fill();
+    }
+    // Chữ cột A…Z, A'…J' (trên + dưới) và số hàng 01…48 (2 bên) – giống bo thật
+    g.fillStyle = bottom ? 'rgba(255,255,255,0.5)' : '#ffffff';
+    g.font = 'bold 15px Consolas, monospace'; g.textAlign = 'center';
+    for (let c = 1; c <= NCOL; c++) {
+      const t = colName(c);
+      g.save(); if (bottom) { g.translate(X(c), 0); g.scale(-1, 1); g.translate(-X(c), 0); }
+      g.fillText(t, X(c), Y(1) - 14); g.fillText(t, X(c), Y(NROW) + 24);
+      g.restore();
+    }
+    for (let r = 1; r <= NROW; r++) {
+      const t = String(r).padStart(2, '0'), y = Y(r) + 5;
+      g.save(); if (bottom) { g.translate(w / 2, 0); g.scale(-1, 1); g.translate(-w / 2, 0); }
+      g.fillText(t, X(1) - 33, y); g.fillText(t, X(NCOL) + 33, y);
+      g.restore();
+    }
+    // 4 lỗ bắt ốc góc
+    for (const [mx, my] of [[4, 4], [96, 4], [4, 146], [96, 146]]) {
+      g.strokeStyle = '#ffffff'; g.lineWidth = 3;
+      g.beginPath(); g.arc(mx * 10, my * 10, 26, 0, 7); g.stroke();
+      g.fillStyle = '#15171c'; g.beginPath(); g.arc(mx * 10, my * 10, 16, 0, 7); g.fill();
+    }
+    if (!bottom) {
+      g.fillStyle = '#ffffff'; g.font = 'bold 20px Segoe UI'; g.textAlign = 'center';
+      g.fillText('10 × 15 cm · TRẠM AQI ESP32 · REV 3.3 (nguồn 5 V)', w / 2, h - 30);
+    }
+  });
+}
+// Map kim loại: chỉ vòng đồng/thiếc quanh lỗ mới phản xạ ánh sáng kim loại
+const boardMetalMap = ctex(500, 750, (g, w, h) => {
+  g.fillStyle = '#0a0a0a'; g.fillRect(0, 0, w, h);
+  for (let c = 1; c <= NCOL; c++) for (let r = 1; r <= NROW; r++) {
+    const x = (3.01 + c * PITCH) * 5, y = (8.46 + r * PITCH) * 5;
+    g.fillStyle = '#e8e8e8'; g.beginPath(); g.arc(x, y, 4.3, 0, 7); g.fill();
+    g.fillStyle = '#000000'; g.beginPath(); g.arc(x, y, 2.0, 0, 7); g.fill();
+  }
+});
+const boardSide = std(0x2a6e45, 0.72);
+const boardTop = new THREE.MeshStandardMaterial({ map: boardTexture(false), metalnessMap: boardMetalMap, metalness: 0.75, roughness: 0.45 });
+const boardBot = new THREE.MeshStandardMaterial({ map: boardTexture(true), metalnessMap: boardMetalMap, metalness: 0.85, roughness: 0.36 });
+const board = new THREE.Mesh(new THREE.BoxGeometry(100, 1.6, 150), [boardSide, boardSide, boardTop, boardBot, boardSide, boardSide]);
+board.position.y = -0.8;
+board.receiveShadow = true; board.castShadow = true;
+scene.add(board);
+
+// 4 trụ đồng M3
+for (const [mx, mz] of [[4, 4], [96, 4], [4, 146], [96, 146]]) {
+  const x = mx - 50, z = mz - 75;
+  const st = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.7, 10, 6), M.brass);
+  st.position.set(x, -6.6, z); st.castShadow = true; scene.add(st);
+  scene.add(cyl(2.9, 2.9, 1.1, M.metal, x, 0.55, z, 20));
+  scene.add(box(4.2, 0.3, 0.6, M.dark, x, 1.12, z));
+}
+
+// ------------------------------------------------------------------ 3D Enclosure Ghost (khớp cad/hop_de.stl & hop_nap.stl)
+const caseGroup = new THREE.Group();
+caseGroup.visible = false;
+{
+  // CAD bounds: X: -25.5..103.5 (w=129, center=+39 → board x=0..100 mapped to -50..+50 so shift -50 → center -11)
+  // Y: -9.5..159.5 (d=169, center=+75 → mapped to z=0)
+  // Z: 0..40.6 (h=40.6, board sits on 10mm standoffs → base at y=-11.6, top lid at y=+29)
+  const w = 129, h = 40.6, d = 169;
+  const cx = -11, cy = -11.6 + h / 2, cz = 0;
+  const shellMat = new THREE.MeshPhysicalMaterial({ color: 0x6ea8fe, transparent: true, opacity: 0.12, roughness: 0.3, depthWrite: false, side: THREE.DoubleSide });
+  const shell = box(w, h, d, shellMat, cx, cy, cz);
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d)), new THREE.LineBasicMaterial({ color: 0x74c0fc, transparent: true, opacity: 0.6 }));
+  edges.position.set(cx, cy, cz);
+  // Đường chia nắp hộp (Z=34.1 → y = -11.6 + 34.1 = 22.5)
+  const splitLine = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w + 0.4, 0.1, d + 0.4)), new THREE.LineBasicMaterial({ color: 0xffd43b, transparent: true, opacity: 0.7 }));
+  splitLine.position.set(cx, 22.5, cz);
+  caseGroup.add(shell, edges, splitLine);
+}
+scene.add(caseGroup);
+
+// ------------------------------------------------------------------ Component Builders
+const comps = [], pickables = [];
+function addComp(id, group, info) {
+  group.userData.comp = id;
+  shadowed(group);
+  scene.add(group);
+  group.traverse(o => { if (o.userData.ex) o.userData.home0 = o.position.clone(); });
+  const c = { id, group, ...info };
+  comps.push(c);
+  pickables.push(group);
+  return c;
+}
+
+// Điện trở thân vàng nhạt (carbon film 5%, 4 vạch màu + vạch nhũ vàng — đúng như hình thực tế & PDF)
+const BANDS = {
+  '1k':  ['#7b4a12', '#111111', '#d62828', '#d4af37'],
+  '22k': ['#d62828', '#d62828', '#f07119', '#d4af37'],
+  '150': ['#7b4a12', '#2e9e44', '#7b4a12', '#d4af37'],
+  '220': ['#d62828', '#d62828', '#7b4a12', '#d4af37'],
+  '100': ['#7b4a12', '#111111', '#7b4a12', '#d4af37'],
+};
+const resProfile = (() => {
+  const pts = [];
+  for (let i = 0; i <= 48; i++) {
+    const y = -3.15 + 6.3 * i / 48, a = Math.abs(y);
+    let r = 1.12 + 0.24 * Math.exp(-(((a - 2.4) / 0.45) ** 2));
+    if (a > 2.8) r *= Math.sqrt(Math.max(0, 1 - ((a - 2.8) / 0.36) ** 2));
+    pts.push(new THREE.Vector2(Math.max(r, 0.001), y));
+  }
+  return pts;
+})();
+const resGeo = new THREE.LatheGeometry(resProfile, 24);
+const bandMatCache = {};
+function bandMat(val) {
+  if (bandMatCache[val]) return bandMatCache[val];
+  const t = ctex(64, 256, (g, w, h) => {
+    g.fillStyle = '#dec293'; g.fillRect(0, 0, w, h);
+    const ys = [0.20, 0.32, 0.44, 0.72];
+    BANDS[val].forEach((c, i) => { g.fillStyle = c; g.fillRect(0, h * ys[i], w, h * 0.075); });
+  });
+  return (bandMatCache[val] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.45 }));
+}
+function resistor(id, c1, r1, c2, r2, val, info) {
+  const a = H(c1, r1), b = H(c2, r2);
+  const g = new THREE.Group();
+  g.position.copy(a).add(b).multiplyScalar(0.5);
+  g.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x);
+  const L = a.distanceTo(b) / 2;
+  for (const s of [-1, 1]) {
+    polyRod(g, [V(s * L, -2.3, 0), V(s * L, 2.2, 0), V(s * (L - 0.6), 3.0, 0), V(s * 3.0, 3.0, 0)], 0.3, M.lead);
+    blob(g, s * L, 0);
+  }
+  const body = mesh(resGeo, bandMat(val), 0, 3.0, 0);
+  body.rotation.z = Math.PI / 2;
+  g.add(body);
+  return addComp(id, g, { kind: 'R', ...info });
+}
+
+function ecap(id, c, r, dia, hgt, along, sleeve, label, info) {
+  const g = new THREE.Group();
+  g.position.copy(H(c, r));
+  const R = dia / 2;
+  const tex = ctex(512, 256, (x, w, h) => {
+    x.fillStyle = sleeve; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#d4d8e2'; x.fillRect(w * 0.62, 0, w * 0.14, h);
+    x.fillStyle = sleeve;
+    for (let i = 0; i < 4; i++) x.fillRect(w * 0.665, 30 + i * 58, w * 0.045, 10);
+    x.save(); x.translate(w * 0.3, h / 2); x.rotate(-Math.PI / 2);
+    x.fillStyle = '#eef2f9'; x.font = 'bold 44px Arial'; x.textAlign = 'center'; x.fillText(label, 0, 14); x.restore();
+  });
+  const body = mesh(new THREE.CylinderGeometry(R, R, hgt, 36, 1, true), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 }), 0, 0.8 + hgt / 2, 0);
+  const top = mesh(new THREE.CircleGeometry(R * 0.93, 36), M.metal, 0, 0.8 + hgt - 0.25, 0);
+  top.rotation.x = -Math.PI / 2;
+  const rim = mesh(new THREE.TorusGeometry(R * 0.95, 0.28, 8, 36), new THREE.MeshStandardMaterial({ color: sleeve, roughness: 0.35 }), 0, 0.8 + hgt - 0.1, 0);
+  rim.rotation.x = Math.PI / 2;
+  const bottom = cyl(R, R, 0.8, M.dark, 0, 0.4, 0, 28);
+  g.add(body, top, rim, bottom);
+  const off = PITCH / 2;
+  for (const s of [-1, 1]) {
+    const p = along === 'x' ? V(s * off, 0, 0) : V(0, 0, s * off);
+    g.add(rod(V(p.x, -2.3, p.z), V(p.x, 0.5, p.z), 0.3, M.lead));
+    blob(g, p.x, p.z);
+  }
+  return addComp(id, g, { kind: 'C', ...info });
+}
+
+// LED 5mm / 3mm
+const leds = {};
+const GLOW = ctex(128, 128, (x, w, h) => {
+  const gr = x.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, w, h);
+});
+function led5(id, c, r, color, info, mm = 5) {
+  const g = new THREE.Group();
+  g.position.copy(H(c + 0.5, r));
+  const col = new THREE.Color(color);
+  const mat = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.12, transmission: 0.25, thickness: 2, transparent: true, opacity: 0.85, emissive: col, emissiveIntensity: 0, clearcoat: 1 });
+  const lens = new THREE.Group();
+  lens.add(
+    mesh(new THREE.CylinderGeometry(2.95, 2.95, 1.0, 28), mat, 0, 4.0, 0),
+    mesh(new THREE.CylinderGeometry(2.5, 2.5, 5.2, 28), mat, 0, 7.1, 0),
+    mesh(new THREE.SphereGeometry(2.5, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), mat, 0, 9.7, 0)
+  );
+  const die = mesh(new THREE.SphereGeometry(0.7, 10, 8), new THREE.MeshBasicMaterial({ color: 0x333333 }), 0, 6.0, 0);
+  lens.add(die);
+  if (mm === 3) lens.scale.set(0.62, 0.78, 0.62);
+  g.add(lens);
+  for (const s of [-1, 1]) { g.add(rod(V(s * 1.27, -2.3, 0), V(s * 1.27, 3.6, 0), 0.25, M.lead)); blob(g, s * 1.27, 0); }
+  const light = new THREE.PointLight(col, 0, 65, 1.4);
+  light.position.set(0, 9, 0);
+  g.add(light);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
+  glow.scale.set(17, 17, 1); glow.position.set(0, 8, 0); glow.visible = false;
+  g.add(glow);
+  leds[id] = { mat, light, die, col, glow };
+  return addComp(id, g, { kind: 'D', ...info });
+}
+
+// Female header 2.54mm
+const HDRGEO = {};
+const hdrMat = { body: std(0x141518, 0.55), funnel: std(0x060708, 0.85), contact: std(0xd8a84a, 0.3, 1) };
+function hdrGeo(h) {
+  if (HDRGEO[h]) return HDRGEO[h];
+  return (HDRGEO[h] = {
+    seg: new RoundedBoxGeometry(PITCH - 0.12, h, 2.5, 2, 0.2),
+    funnel: new THREE.CylinderGeometry(0.98, 0.42, 0.9, 4, 1),
+    contact: new THREE.BoxGeometry(0.5, 0.05, 0.16),
+    tail: new THREE.BoxGeometry(0.64, 3.4, 0.64),
+  });
+}
+function header(c, r, n, along, h = 8.5) {
+  const g = new THREE.Group();
+  const L = n * PITCH;
+  const center = along === 'x' ? H(c + (n - 1) / 2, r) : H(c, r + (n - 1) / 2);
+  g.position.copy(center);
+  const G = hdrGeo(h);
+  const row = new THREE.Group();
+  for (let i = 0; i < n; i++) {
+    const o = -L / 2 + PITCH / 2 + i * PITCH;
+    row.add(mesh(G.seg, hdrMat.body, o, h / 2, 0));
+    const f = mesh(G.funnel, hdrMat.funnel, o, h - 0.43, 0); f.rotation.y = Math.PI / 4; row.add(f);
+    row.add(mesh(G.contact, hdrMat.contact, o, h - 0.82, 0.22));
+    row.add(mesh(G.tail, M.tin, o, -3.1, 0));
+    blob(row, o, 0);
+  }
+  if (along !== 'x') row.rotation.y = -Math.PI / 2;
+  g.add(row);
+  return g;
+}
+
+// U1 ESP32 DevKit 38P — chi tiết thực tế (anten đồng PCB, vỏ khiên nhôm phay, CP2102, AMS1117, nút EN/BOOT, SMD)
+function buildESP32() {
+  const g = new THREE.Group();
+  const C0 = H(LAY.U1.c, LAY.U1.r);
+  g.position.copy(C0);
+  const hA = header(10, 5, 19, 'x'); hA.position.sub(C0); g.add(hA);
+  const hB = header(10, 16, 19, 'x'); hB.position.sub(C0); g.add(hB);
+  const dev = ex(new THREE.Group(), 0, 32, 0);
+  for (const z of [-13.97, 13.97]) {
+    dev.add(box(48.3, 2.5, 2.5, M.plastic, 0, 9.75, z));
+    for (let i = 0; i < 19; i++) {
+      const px = -22.86 + i * PITCH;
+      dev.add(rod(V(px, 6.0, z), V(px, 12.7, z), 0.34, M.gold));
+      dev.add(cyl(0.65, 0.45, 0.55, M.tin, px, 12.85, z, 10)); // mối hàn chân header trên mạch ESP
+    }
+  }
+  const J3 = ['GND','23','22','TX','RX','21','GND','19','18','5','17','16','4','0','2','15','D1','D0','CLK'];
+  const J2 = ['3V3','EN','VP','VN','34','35','32','33','25','26','27','14','12','GND','13','D2','D3','CMD','5V'];
+  const pcbTex = ctex(1030, 624, (x, w, h) => {
+    x.fillStyle = '#15181e'; x.fillRect(0, 0, w, h);
+    // Đường mạch đồng mảnh chìm dưới sơn đen
+    x.strokeStyle = '#1e242e'; x.lineWidth = 4;
+    for (let i = 0; i < 19; i++) {
+      const px = (25.75 - 22.86 + i * PITCH) * 20;
+      x.beginPath(); x.moveTo(px, 33); x.lineTo(px, 120); x.stroke();
+      x.beginPath(); x.moveTo(px, h - 33); x.lineTo(px, h - 120); x.stroke();
+    }
+    x.fillStyle = '#f0f3f7'; x.font = 'bold 18px Consolas, Arial'; x.textAlign = 'center';
+    for (let i = 0; i < 19; i++) {
+      const px = (25.75 - 22.86 + i * PITCH) * 20;
+      x.fillText(J3[i], px, 84); x.fillText(J2[i], px, h - 66);
+      x.strokeStyle = '#dfb252'; x.lineWidth = 6;
+      x.beginPath(); x.arc(px, 33, 12, 0, 7); x.stroke();
+      x.beginPath(); x.arc(px, h - 33, 12, 0, 7); x.stroke();
+    }
+    x.fillStyle = '#cfd5df'; x.font = 'bold 17px Arial';
+    x.fillText('EN', 820, 140); x.fillText('BOOT', 820, h - 125);
+    x.font = 'bold 20px Arial'; x.fillText('ESP-32D · 38P · USB-C', w * 0.72, h * 0.78);
+  });
+  dev.add(mesh(new THREE.BoxGeometry(51.5, 1.6, 31.2), [M.pcbBlack, M.pcbBlack, new THREE.MeshStandardMaterial({ map: pcbTex, roughness: 0.36, metalness: 0.08 }), M.pcbBlack, M.pcbBlack, M.pcbBlack], 0, 11.8, 0));
+
+  // Module ESP32-WROOM-32D + anten đồng PCB zigzag
+  const antTex = ctex(510, 360, (x, w, h) => {
+    x.fillStyle = '#181c22'; x.fillRect(0, 0, w, h);
+    x.strokeStyle = '#e0b24c'; x.lineWidth = 12; x.lineCap = 'square'; x.beginPath();
+    x.moveTo(128, 30); x.lineTo(28, 30); x.lineTo(28, 320); x.lineTo(72, 320); x.lineTo(72, 90);
+    x.lineTo(106, 90); x.lineTo(106, 260); x.lineTo(132, 260);
+    x.stroke();
+  });
+  dev.add(mesh(new THREE.BoxGeometry(25.5, 0.8, 18), [M.pcbBlack, M.pcbBlack, new THREE.MeshStandardMaterial({ map: antTex, roughness: 0.4, metalness: 0.35 }), M.pcbBlack, M.pcbBlack, M.pcbBlack], -12.6, 13.0, 0));
+  // Chân hàn castellated xung quanh WROOM
+  for (let i = 0; i < 14; i++) {
+    const px = -19.5 + i * 1.27;
+    dev.add(box(0.7, 0.6, 0.8, M.tin, px, 12.9, -9.1), box(0.7, 0.6, 0.8, M.tin, px, 12.9, 9.1));
+  }
+  const shieldTex = ctex(704, 640, (x, w, h) => {
+    const gr = x.createLinearGradient(0, 0, w, h);
+    gr.addColorStop(0, '#eef1f5'); gr.addColorStop(0.5, '#d1d6dd'); gr.addColorStop(1, '#adb4be');
+    x.fillStyle = gr; x.fillRect(0, 0, w, h);
+    // Vết phay xước nhẹ
+    x.strokeStyle = 'rgba(255,255,255,0.16)'; x.lineWidth = 2;
+    for (let y = 0; y < h; y += 6) { x.beginPath(); x.moveTo(0, y); x.lineTo(w, y); x.stroke(); }
+    x.fillStyle = '#363c44'; x.textAlign = 'center';
+    x.font = 'bold 54px Arial'; x.fillText('ESP32-WROOM-32D', w / 2, 210);
+    x.font = '34px Arial'; x.fillText('Wi-Fi · BT · BLE', w / 2, 285);
+    x.font = '28px Consolas'; x.fillText('FCC ID: 2AC7Z-ESPWROOM32D', w / 2, 355);
+    x.strokeStyle = '#363c44'; x.lineWidth = 5; x.strokeRect(55, 420, 115, 115);
+    x.fillRect(72, 437, 28, 28); x.fillRect(122, 437, 28, 28); x.fillRect(72, 487, 28, 28); x.fillRect(104, 470, 22, 22);
+  });
+  dev.add(mesh(new RoundedBoxGeometry(17.8, 3.1, 16.0, 2, 0.35), [M.brushed, M.brushed, new THREE.MeshStandardMaterial({ map: shieldTex, metalness: 0.88, roughness: 0.26 }), M.brushed, M.brushed, M.brushed], -8.6, 14.95, 0));
+
+  // Cổng USB-C + nút nhấn EN/BOOT + IC CP2102 + AMS1117-3.3 + SMD
+  dev.add(rbox(7.8, 3.3, 9.2, 1.35, M.metal, 23.4, 14.25, 0), box(0.4, 1.7, 6.8, M.dark, 27.25, 14.25, 0), box(0.8, 0.4, 5.2, M.plastic, 26.9, 14.25, 0));
+  for (const z of [-8.8, 8.8]) {
+    dev.add(rbox(4.2, 1.4, 3.2, 0.2, M.metal, 17.2, 13.3, z));
+    dev.add(cyl(0.95, 0.95, 1.2, M.dark, 17.2, 14.4, z, 16));
+  }
+  // Chip UART CP2102 (QFN-28)
+  dev.add(rbox(5.0, 0.9, 5.0, 0.15, M.black, 10.6, 13.05, 0));
+  for (let i = -2; i <= 2; i++) {
+    dev.add(box(0.35, 0.3, 0.7, M.tin, 10.6 + i * 0.85, 12.75, 2.6), box(0.35, 0.3, 0.7, M.tin, 10.6 + i * 0.85, 12.75, -2.6));
+  }
+  // Ổn áp AMS1117-3.3 (SOT-223)
+  dev.add(box(6.5, 1.6, 3.5, M.black, 4.2, 13.4, -7.8), box(3.2, 1.5, 1.4, M.tin, 4.2, 13.2, -9.8));
+  for (const dx of [-2.1, 0, 2.1]) dev.add(box(0.8, 0.6, 1.3, M.tin, 4.2 + dx, 12.85, -5.6));
+  // Tụ & trở SMD nhỏ
+  for (const [sx, sz, mat] of [[4.2, 6.5, M.smdCap], [6.8, 6.5, M.smdCap], [14.2, -3.5, M.black], [14.2, 3.5, M.black], [10.6, 6.8, M.smdCap]]) {
+    dev.add(box(1.8, 0.7, 1.0, mat, sx, 12.95, sz), box(0.35, 0.72, 1.02, M.tin, sx - 0.8, 12.95, sz), box(0.35, 0.72, 1.02, M.tin, sx + 0.8, 12.95, sz));
+  }
+  const pwrLed = box(1.6, 0.8, 0.9, new THREE.MeshStandardMaterial({ color: 0xff2a2a, emissive: 0xff2a2a, emissiveIntensity: 3.5 }), 20.5, 13.0, -5);
+  const ioLed  = box(1.6, 0.8, 0.9, new THREE.MeshStandardMaterial({ color: 0x2a6bff, emissive: 0x2a6bff, emissiveIntensity: 0.2 }), 20.5, 13.0, 5);
+  dev.add(pwrLed, ioLed);
+  g.add(dev);
+  return addComp('U1', g, { kind: 'U' });
+}
+
+// J1 — Đầu jack DC cái 5.5×2.1 có cầu vít (adapter 5 V) nằm ở lề dưới bo, 2 dây đỏ/đen cắm vào L47 (+) / L48 (−)
+function buildJack() {
+  const g = new THREE.Group();
+  const J = LAY.J1;
+  g.position.copy(H(J.pc, J.pr[0])).add(H(J.pc, J.pr[1])).multiplyScalar(0.5);
+  const green = std(0x1f9d55, 0.42);
+  const ad = new THREE.Group(); ad.position.set(-11, 0, 12); ad.rotation.y = -Math.PI / 2;
+  const body = cyl(5.0, 5.4, 21, M.black, 5.5, 5.5, 0, 28); body.rotation.z = Math.PI / 2; ad.add(body);
+  for (let i = 0; i < 6; i++) {
+    const rib = cyl(5.55 - i * 0.08, 5.55 - i * 0.08, 1.1, M.plastic, -2.2 + i * 2.2, 5.5, 0, 28);
+    rib.rotation.z = Math.PI / 2; ad.add(rib);
+  }
+  ad.add(rbox(9.2, 10.4, 13.4, 0.5, M.black, -9.5, 5.5, 0), rbox(7.2, 6.2, 12.8, 0.3, green, -9.8, 3.6, 0));
+  for (const s of [-1, 1]) {
+    ad.add(cyl(1.6, 1.6, 0.8, M.metal, -9.8, 7.0, s * 2.9, 16), box(2.2, 0.25, 0.4, M.dark, -9.8, 7.45, s * 2.9));
+  }
+  const mouth = cyl(3.4, 3.4, 2.2, M.metal, 17.0, 5.5, 0, 28); mouth.rotation.z = Math.PI / 2; ad.add(mouth);
+  const hole = cyl(2.6, 2.6, 2.4, M.dark, 17.2, 5.5, 0, 24); hole.rotation.z = Math.PI / 2; ad.add(hole);
+  const centerPin = cyl(0.95, 0.95, 2.2, M.metal, 17.0, 5.5, 0, 16); centerPin.rotation.z = Math.PI / 2; ad.add(centerPin);
+  ad.add(labelPlane(9, 4, (x, w, h) => { x.fillStyle = '#fff'; x.font = 'bold 44px Arial'; x.textAlign = 'center'; x.fillText('+  5V  −', w / 2, h * 0.75); }, -9.8, 6.75, 0, -Math.PI / 2));
+  g.add(ad);
+  // ốc vít cầu đấu (sau khi xoay): (+) bên trái, (−) bên phải → dây đỏ vào L47, dây đen vào L48
+  for (const [xs, zHole, col, lift] of [[-8.1, -PITCH / 2, 0xe03131, 4.2], [-13.9, PITCH / 2, 0x1e2024, 6.4]]) {
+    const cur = new THREE.CatmullRomCurve3([V(xs, 6.6, 2.2), V(xs, lift + 3, 0.8), V(xs * 0.45, lift, zHole), V(0, 1.6, zHole), V(0, -2.2, zHole)]);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(cur, 30, 0.75, 10), std(col, 0.45)));
+    blob(g, 0, zHole);
+  }
+  return addComp('J1', g, { kind: 'J' });
+}
+
+// U6 DHT22 (AM2302) — lưới khe gió 3D thực tế, tai bắt ốc trên đầu, trở kéo lên SMD
+function buildDHT() {
+  const g = new THREE.Group();
+  const D = LAY.U6, C0 = H(D.c + 1, D.r);
+  g.position.copy(C0);
+  const hd = header(D.c, D.r, 3, 'x'); hd.position.sub(C0); g.add(hd);
+  const mod = ex(new THREE.Group(), 0, 26, 0);
+  const pcbBack = ctex(256, 400, (x, w, h) => {
+    x.fillStyle = '#15171c'; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#e8ecf2'; x.textAlign = 'center'; x.font = 'bold 38px Arial'; x.fillText('DHT22', w / 2, 115);
+    x.font = '24px Arial'; x.fillText('AM2302', w / 2, 155);
+    x.font = 'bold 30px Arial'; x.fillText('+  OUT  −', w / 2, 372);
+  });
+  mod.add(mesh(new THREE.BoxGeometry(17.2, 30, 1.6), [M.pcbBlack, M.pcbBlack, M.pcbBlack, M.pcbBlack, new THREE.MeshStandardMaterial({ map: pcbBack, roughness: 0.42 }), M.pcbBlack], 0, 25.5, 1.6));
+  // SMD 10k pull-up + 100nF cap
+  mod.add(box(2.2, 1.2, 0.7, M.black, -3.6, 15.0, 2.75), box(0.45, 1.22, 0.72, M.tin, -4.6, 15.0, 2.75), box(0.45, 1.22, 0.72, M.tin, -2.6, 15.0, 2.75));
+  mod.add(box(2.0, 1.2, 0.7, M.smdCap, 3.6, 15.0, 2.75));
+
+  // Thân trắng AM2302 có khe lưới 3D thật và tai bắt vít
+  mod.add(rbox(15.2, 20.5, 7.6, 0.6, M.white, 0, 25.5, -3.0));
+  mod.add(rbox(15.2, 5.5, 2.6, 0.5, M.white, 0, 38.2, -0.8)); // tai bắt vít trên đỉnh
+  const mHole = cyl(1.7, 1.7, 2.8, M.dark, 0, 38.4, -0.8, 20); mHole.rotation.x = Math.PI / 2; mod.add(mHole);
+  // Khe lưới thông gió 3D mặt trước
+  for (let rr = 0; rr < 7; rr++) for (let cc = 0; cc < 4; cc++) {
+    mod.add(box(2.3, 1.2, 0.5, std(0x525760, 0.8), -4.5 + cc * 3.0, 18.2 + rr * 2.2, -6.72));
+  }
+  for (let i = 0; i < 3; i++) {
+    mod.add(rod(V(-2.54 + i * PITCH, 5.5, 0), V(-2.54 + i * PITCH, 11.2, 0), 0.32, M.lead));
+    mod.add(rod(V(-2.54 + i * PITCH, 11.2, 0), V(-2.54 + i * PITCH, 11.2, 1.6), 0.32, M.lead));
+  }
+  g.add(mod);
+  return addComp('U6', g, { kind: 'U' });
+}
+
+// U7 MQ-135 ("Flying-Fish") — khớp ảnh 1 thực tế (lưới thép không gỉ mịn, vòng inox, đế bakelite, LM393, biến trở, LED đỏ sáng)
+function buildMQ() {
+  const g = new THREE.Group();
+  const D = LAY.U7, C0 = H(D.c + 1.5, D.r);
+  g.position.copy(C0);
+  const hd = header(D.c, D.r, 4, 'x'); hd.position.sub(C0); g.add(hd);
+  const mod = ex(new THREE.Group(), 0, 28, 0);
+  const top = ctex(442, 640, (x, w, h) => {
+    x.fillStyle = '#1453ab'; x.fillRect(0, 0, w, h);
+    x.strokeStyle = 'rgba(255,255,255,0.6)'; x.lineWidth = 4; x.strokeRect(12, 12, w - 24, h - 24);
+    x.fillStyle = '#fff'; x.font = 'bold 24px Arial'; x.textAlign = 'center';
+    ['AO', 'DO', 'GND', 'VCC'].forEach((t, i) => x.fillText(t, w / 2 + (i - 1.5) * 50.8, 66));
+    x.font = 'italic bold 32px Georgia, Arial'; x.fillText('Flying-Fish', w / 2, 122);
+    x.font = 'bold 28px Arial'; x.fillText('MQ-135', w / 2, h - 22);
+    for (const [mx, my] of [[44, 580], [w - 44, 580]]) {
+      x.fillStyle = '#d8dee6'; x.beginPath(); x.arc(mx, my, 22, 0, 7); x.fill();
+      x.fillStyle = '#111'; x.beginPath(); x.arc(mx, my, 12, 0, 7); x.fill();
+    }
+  });
+  mod.add(mesh(new THREE.BoxGeometry(22.2, 1.6, 32.2), [M.pcbBlue, M.pcbBlue, new THREE.MeshStandardMaterial({ map: top, roughness: 0.34, metalness: 0.08 }), M.pcbBlue, M.pcbBlue, M.pcbBlue], 0, 11.8, 14.5));
+  for (let i = 0; i < 4; i++) mod.add(rod(V(-3.81 + i * PITCH, 5.5, 0), V(-3.81 + i * PITCH, 11.6, 0), 0.34, M.gold));
+  // LM393 SOIC-8 + biến trở xanh + 2 LED SMD (đỏ PWR đang sáng rực giống ảnh 1)
+  mod.add(rbox(5.0, 1.3, 4.0, 0.15, M.black, -3.5, 13.25, 4.8));
+  mod.add(rbox(4.2, 2.2, 4.2, 0.25, M.blueTrim, 6.2, 13.7, 4.8), cyl(1.2, 1.2, 0.5, M.metal, 6.2, 14.9, 4.8, 16));
+  mod.add(box(1.6, 0.75, 0.95, new THREE.MeshStandardMaterial({ color: 0xff2222, emissive: 0xff2222, emissiveIntensity: 3.5 }), -8.6, 13.0, 3.2));
+  mod.add(box(1.6, 0.75, 0.95, new THREE.MeshStandardMaterial({ color: 0x22ee55, emissive: 0x22ee55, emissiveIntensity: 0.15 }), -8.6, 13.0, 6.0));
+  const mqGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xff3030, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  mqGlow.scale.set(9, 9, 1); mqGlow.position.set(-8.6, 13.6, 3.2); mod.add(mqGlow);
+
+  // Đầu cảm biến khí lưới inox 2 tầng + vòng chrome bóng + đế bakelite nâu đen
+  const sz = 17.5;
+  mod.add(cyl(9.9, 9.9, 2.6, M.bakelite, 0, 13.9, sz, 40));
+  const meshTex = ctex(256, 256, (x, w, h) => {
+    x.fillStyle = '#aeb5be'; x.fillRect(0, 0, w, h);
+    x.strokeStyle = '#535a63'; x.lineWidth = 2.2;
+    for (let i = -w; i < w * 2; i += 7) {
+      x.beginPath(); x.moveTo(i, 0); x.lineTo(i + h, h); x.stroke();
+      x.beginPath(); x.moveTo(i, h); x.lineTo(i + h, 0); x.stroke();
+    }
+  });
+  meshTex.wrapS = meshTex.wrapT = THREE.RepeatWrapping; meshTex.repeat.set(7, 2.5);
+  const mm = new THREE.MeshStandardMaterial({ map: meshTex, metalness: 0.88, roughness: 0.3 });
+  mod.add(cyl(9.35, 9.35, 11.2, mm, 0, 20.8, sz, 48));
+  const lid = mesh(new THREE.CircleGeometry(9.35, 48), mm, 0, 26.42, sz); lid.rotation.x = -Math.PI / 2; mod.add(lid);
+  const ringTop = mesh(new THREE.TorusGeometry(9.45, 0.55, 10, 48), M.metal, 0, 26.15, sz); ringTop.rotation.x = Math.PI / 2; mod.add(ringTop);
+  const ringBot = mesh(new THREE.TorusGeometry(9.6, 0.6, 10, 48), M.metal, 0, 15.5, sz); ringBot.rotation.x = Math.PI / 2; mod.add(ringBot);
+  g.add(mod);
+  return addComp('U7', g, { kind: 'U' });
+}
+
+// U5 TFT 1.8" ST7735 (khớp ảnh 1: bo đen 4 lỗ đồng góc, khung trắng LCD, kính phản chiếu, cáp vàng Kapton FPC)
+let screenTex;
+function buildTFT() {
+  const g = new THREE.Group();
+  g.position.set(hx(19.5), 0, -112);
+  // tấm nắp hộp (trong suốt) – màn hình bắt vít mặt trong, cáp 8 sợi xuống J4 ở mép trên bo
+  g.add(rbox(84, 2.4, 62, 0.8, std(0xa8ccff, 0.12, 0, { transparent: true, opacity: 0.25 }), 0, 1.2, 0));
+  g.add(labelPlane(40, 5, (x, w, h) => { x.fillStyle = '#cfe3ff'; x.font = 'bold 46px Segoe UI'; x.textAlign = 'center'; x.fillText('NẮP HỘP · TFT', w / 2, h * 0.78); }, 0, 2.45, -26));
+  const piv = new THREE.Group(); piv.rotation.y = Math.PI / 2; g.add(piv);
+  const mod = new THREE.Group();
+  mod.position.set(0, 6.5, 0); mod.rotation.x = -Math.PI / 2;
+  const pcbTex = ctex(570, 350, (x, w, h) => {
+    x.fillStyle = '#12151a'; x.fillRect(0, 0, w, h);
+    // 4 lỗ bắt ốc mạ vàng ở 4 góc
+    for (const [mx, my] of [[24, 24], [w - 24, 24], [24, h - 24], [w - 24, h - 24]]) {
+      x.fillStyle = '#d8ae52'; x.beginPath(); x.arc(mx, my, 16, 0, 7); x.fill();
+      x.fillStyle = '#0c0e12'; x.beginPath(); x.arc(mx, my, 9, 0, 7); x.fill();
+    }
+    x.save(); x.translate(42, h / 2); x.rotate(-Math.PI / 2); x.fillStyle = '#eceff4'; x.font = 'bold 14px Consolas'; x.textAlign = 'center';
+    ['GND','VCC','SCL','SDA','RST','DC','CS','BLK'].forEach((t, i) => x.fillText(t, (i - 3.5) * 25.4, 0)); x.restore();
+    x.fillStyle = '#eceff4'; x.font = 'bold 17px Consolas'; x.textAlign = 'center'; x.fillText('1.8 128X160 RGB-TFT', w / 2 + 18, h - 10);
+  });
+  mod.add(mesh(new THREE.BoxGeometry(57, 35, 1.6), [M.pcbBlack, M.pcbBlack, M.pcbBlack, M.pcbBlack, new THREE.MeshStandardMaterial({ map: pcbTex, roughness: 0.36 }), M.pcbBlack], 0, 0, 0));
+  mod.add(rbox(45.5, 33.8, 2.6, 0.4, M.white, 3.6, 0, 2.0));
+  mod.add(box(41.2, 30.8, 0.6, M.dark, 3.6, 0, 3.55));
+  // Dải cáp vàng Kapton FPC gập ở mép phải tấm kính LCD
+  mod.add(box(2.2, 16.0, 0.25, M.kapton, 25.8, 0, 1.6));
+  // Khay thẻ nhớ SD inox phía sau bo TFT
+  mod.add(rbox(22, 24, 2.4, 0.3, M.brushed, 6, 0, -2.0));
+  screenTex = ctex(640, 512, (x, w, h) => { x.fillStyle = '#05070a'; x.fillRect(0, 0, w, h); });
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(35.04, 28.03), new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false }));
+  scr.position.set(3.6, 0, 3.92); mod.add(scr);
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(41.2, 30.8), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.1, roughness: 0.04, clearcoat: 1 }));
+  glass.position.set(3.6, 0, 3.98); mod.add(glass);
+  mod.add(box(2.54, 20.3, 2.54, M.plastic, -25.6, 0, -1.6));
+  const pinsLocal = [];
+  for (let i = 0; i < 8; i++) pinsLocal.push(V(-25.6, 8.89 - i * PITCH, -3.2));
+  piv.add(mod);
+  const c = addComp('U5', g, { kind: 'X', external: true });
+  c.cablePins = () => pinsLocal.map(p => mod.localToWorld(p.clone()));
+  return c;
+}
+
+// U8 Sharp GP2Y1014AU0F — khớp ảnh 1 thực tế (vỏ khiên inox dập bóng, lỗ hút bụi trung tâm, các lỗ thông khí, ốc vít, giắc JST trắng 6P)
+function buildGP2Y() {
+  const g = new THREE.Group();
+  g.position.set(-90, 0, hz(25) + 12);
+  g.rotation.y = Math.PI;
+
+  // Đế nhựa đen phía dưới
+  g.add(rbox(45.6, 6.2, 29.6, 0.8, M.plastic, 0, 3.1, 0));
+  // Vỏ khiên thép không gỉ dập bóng phía trên (giống hệt ảnh 1!)
+  const shieldTex = ctex(512, 340, (x, w, h) => {
+    const gr = x.createLinearGradient(0, 0, w, h);
+    gr.addColorStop(0, '#eef2f6'); gr.addColorStop(0.45, '#cfd5dd'); gr.addColorStop(1, '#a9b1bc');
+    x.fillStyle = gr; x.fillRect(0, 0, w, h);
+    // Đường gân dập nổi của vỏ inox
+    x.strokeStyle = 'rgba(70,78,88,0.45)'; x.lineWidth = 4;
+    x.strokeRect(18, 18, w - 36, h - 36);
+    x.strokeStyle = 'rgba(255,255,255,0.55)'; x.lineWidth = 2;
+    x.strokeRect(22, 22, w - 44, h - 44);
+    // Các lỗ tròn nhỏ đặc trưng trên mặt khiên Sharp GP2Y
+    for (const [hx, hy, hr] of [[110, 95, 11], [110, 245, 11], [380, 90, 12], [380, 250, 12], [160, 170, 9]]) {
+      x.fillStyle = '#181a1f'; x.beginPath(); x.arc(hx, hy, hr, 0, 7); x.fill();
+      x.strokeStyle = '#7c8490'; x.lineWidth = 2; x.stroke();
+    }
+    x.fillStyle = '#404650'; x.font = 'bold 24px Arial'; x.textAlign = 'center';
+    x.fillText('SHARP GP2Y1014AU0F', w / 2, h - 28);
+  });
+  const shieldTop = new THREE.MeshStandardMaterial({ map: shieldTex, metalness: 0.9, roughness: 0.24 });
+  g.add(mesh(new RoundedBoxGeometry(46.0, 12.2, 30.0, 3, 1.1), [M.brushed, M.brushed, shieldTop, M.brushed, M.brushed, M.brushed], 0, 11.6, 0));
+
+  // Lỗ quang học đo bụi trung tâm (hõm sâu màu đen + viền kim loại)
+  g.add(cyl(5.2, 5.2, 0.8, M.metal, 0, 17.65, 0, 32));
+  g.add(cyl(4.4, 4.4, 1.2, M.dark, 0, 17.75, 0, 32));
+  // Ốc vít tròn nhỏ đặc trưng trên mặt trên
+  g.add(cyl(2.2, 2.2, 0.7, M.metal, 14, 17.85, 0, 20), box(2.8, 0.25, 0.45, M.dark, 14, 18.25, 0), box(0.45, 0.25, 2.8, M.dark, 14, 18.25, 0));
+  // 2 tai bắt vít ở 2 đầu
+  for (const s of [-1, 1]) {
+    g.add(rbox(7.5, 1.8, 12, 0.3, M.plastic, s * 26.5, 0.9, 0));
+    g.add(cyl(1.9, 1.9, 2.0, M.dark, s * 28.0, 0.95, 0, 16));
+  }
+  // Giắc cắm JST-ZH trắng 6 chân
+  g.add(rbox(4.6, 5.4, 13.8, 0.3, M.white, -24.4, 5.2, 0));
+  const pinsLocal = [];
+  for (let i = 0; i < 6; i++) pinsLocal.push(V(-26.8, 5.2, -6.25 + i * 2.5));
+  const c = addComp('U8', g, { kind: 'X', external: true });
+  c.cablePins = () => pinsLocal.map(p => g.localToWorld(p.clone()));
+  return c;
+}
+
+const INFO = {
+  U1: ['ESP32 DevKit 38P USB-C (ESP-32D)', 'Cắm 2 hàng rào cái 1×19: hàng 05 và hàng 16, cột J → B\'. Anten bên trái, cổng USB-C bên phải. Nuôi bằng chân 5V (B\'16); chân 3V3 (J16) cấp cho TFT & DHT22.'],
+  J1: ['J1 — Jack DC 5V có cầu vít', 'Adapter 5 V → jack DC → dây đỏ vào L47 (+), dây đen vào L48 (−). Mặt dưới: thanh thiếc 5V hàng 47 (L→S) và GND hàng 48 (L→Q).'],
+  U7: ['Module khí MQ-135', 'Cắm rào cái 1×4 E33–H33: AO, DO (trống), GND, VCC (5V). Module nằm ngang phủ vùng B34–K46. AO qua cầu chia 22k/22k → GPIO34.'],
+  U6: ['Module DHT22 (AM2302)', 'Cắm rào cái 1×3 D01–F01: + (3,3V) · OUT (GPIO14) · − (GND). KHÔNG cấp 5V.'],
+  U8: ['Sharp GP2Y1014AU0F', 'Cảm biến bụi PM2.5 đặt ngoài bo, cắm cáp 6 sợi vào J5 (đếm chân ①–⑥, không nhìn màu dây).'],
+  U5: ['TFT 1.8" ST7735 (128×160) – gắn trên nắp', 'Bắt vít mặt trong nắp hộp, cáp 8 sợi cắm vào J4 (P02–W02): GND, VCC(3V3), SCL(18), SDA(23), RST(17), DC(16), CS(5), BLK(3V3).'],
+  J4: ['J4 — Rào cái 1×8 (TFT)', 'P02–W02: GND · VCC · SCL · SDA · RST · DC · CS · BLK. GND/SCL/RST/DC nối thẳng xuống hàng 05 bằng cầu thiếc mặt dưới.'],
+  J5: ['J5 — Rào cái 1×6 (GP2Y)', 'A25–F25: ① V-LED · ② LED-GND · ③ LED · ④ S-GND · ⑤ Vo · ⑥ Vcc.'],
+  R4: ['R4 — 22kΩ (đỏ-đỏ-cam)', 'Cầu chia MQ-135 (trên): AO → R4 (J27–J31) → GPIO34.'],
+  R5: ['R5 — 22kΩ (đỏ-đỏ-cam)', 'Cầu chia MQ-135 (dưới): GPIO34 → R5 (L27–L31) → GND.'],
+  R6: ['R6 — 150Ω (nâu-xanh lá-nâu)', 'Hạn dòng LED hồng ngoại GP2Y: +5V → R6 (A30–E30) → ① V-LED.'],
+  C2: ['C2 — Tụ 220µF/16V', 'Cấp xung dòng cho LED GP2Y: (+) A27 nối ① V-LED, (−) B27 về GND. Vạch trắng (−) quay sang phải.'],
+  R7: ['R7 — 22kΩ (đỏ-đỏ-cam)', 'Cầu chia GP2Y (trên): ⑤ Vo → R7 (E19–E23) → GPIO32.'],
+  R8: ['R8 — 22kΩ (đỏ-đỏ-cam)', 'Cầu chia GP2Y (dưới): GPIO32 → R8 (G19–G23) → GND.'],
+  D1: ['D1 — LED 5mm Xanh lá', 'An toàn (PM2.5 ≤ 35): GPIO25 → Q21 (+) · R21 (−) → R10.'],
+  D2: ['D2 — LED 5mm Vàng', 'Nguy cơ (35–75): GPIO26 → T21 (+) · U21 (−) → R11.'],
+  D3: ['D3 — LED 5mm Xanh dương', 'Nguy hiểm (> 75): GPIO27 → W21 (+) · X21 (−) → R12.'],
+  D4: ['D4 — LED 3mm Đỏ nguồn', 'Báo có 5V: +5V → R13 (1kΩ) → X47 (+) · Y47 (−) → GND.'],
+  R10: ['R10 — 220Ω (đỏ-đỏ-nâu)', 'Hạn dòng LED xanh lá D1 (R23–R27).'],
+  R11: ['R11 — 220Ω (đỏ-đỏ-nâu)', 'Hạn dòng LED vàng D2 (U23–U27).'],
+  R12: ['R12 — 100Ω (nâu-đen-nâu)', 'Hạn dòng LED xanh dương D3 (X23–X27) – sụt áp ~3V nên dùng trở nhỏ hơn.'],
+  R13: ['R13 — 1kΩ (nâu-đen-đỏ)', 'Hạn dòng LED đỏ báo nguồn D4 (S47–W47).'],
+  C10: ['C10 — Tụ 470µF/16V', 'Lọc nguồn 5V ngay cạnh chỗ dây adapter vào: (+) N47, (−) N48. Vạch trắng (−) quay xuống hàng 48.'],
+};
+const I = id => ({ name: (INFO[id] || [id])[0], desc: (INFO[id] || ['', ''])[1] });
+
+buildESP32(); Object.assign(comps.at(-1), I('U1'));
+buildJack(); Object.assign(comps.at(-1), I('J1'));
+buildDHT(); Object.assign(comps.at(-1), I('U6'));
+buildMQ(); Object.assign(comps.at(-1), I('U7'));
+for (const id of ['J4', 'J5']) { const d = LAY[id]; addComp(id, header(d.c, d.r, d.n, d.along || 'x'), { kind: 'J', ...I(id) }); }
+for (const [id, d] of Object.entries(LAY)) {
+  if (d.p) resistor(id, d.p[0], d.p[1], d.p[2], d.p[3], d.v, I(id));
+  else if (/^D\d$/.test(id)) led5(id, d.c, d.r, d.col, I(id), d.mm);
+  else if (d.axis) ecap(id, d.c, d.r, d.dia, d.h, d.axis, id === 'C10' ? '#141414' : '#1c2a6b', d.lab, I(id));
+}
+const tft = buildTFT(); Object.assign(tft, I('U5'));
+const gp2y = buildGP2Y(); Object.assign(gp2y, I('U8'));
+
+// ------------------------------------------------------------------ AQI Live Simulation (TFT + 4 LEDs)
+function setLedState(id, on) {
+  const l = leds[id]; if (!l) return;
+  l.mat.emissiveIntensity = on ? 1.8 : 0;
+  l.light.intensity = on ? 32 : 0;
+  l.glow.visible = on;
+  l.die.material.color.set(on ? 0xffffff : 0x333333);
+}
+function setSimMode(mode) {
+  const cfg = {
+    good: { pm: '12.4', mq: '1.18', t: '28.0', h: '45.2', col: '#22dd55', txt: 'Muc bui: GOOD',      led: 'D1' },
+    mod:  { pm: '54.2', mq: '1.86', t: '29.4', h: '52.0', col: '#ffc61a', txt: 'Muc bui: MODERATE',  led: 'D2' },
+    bad:  { pm: '98.6', mq: '2.74', t: '30.1', h: '61.5', col: '#ff4444', txt: 'Muc bui: UNHEALTHY', led: 'D3' },
+  }[mode];
+  setLedState('D4', true);
+  setLedState('D1', cfg.led === 'D1');
+  setLedState('D2', cfg.led === 'D2');
+  setLedState('D3', cfg.led === 'D3');
+
+  const cv = screenTex.userData.canvas, x = cv.getContext('2d'), k = 4;
+  x.fillStyle = '#000'; x.fillRect(0, 0, cv.width, cv.height);
+  x.fillStyle = '#1f3fff'; x.fillRect(0, 0, 160 * k, 16 * k);
+  x.fillStyle = '#fff'; x.font = `bold ${8 * k}px monospace`; x.fillText('AQI STATION - TEST', 4 * k, 11 * k);
+  const rows = [['PM2.5','ug/m3',cfg.pm,cfg.col],['Gas MQ','V',cfg.mq,'#fff'],['Temp','C',cfg.t,'#fff'],['Humid','%RH',cfg.h,'#fff']];
+  rows.forEach(([a, u, v, col], i) => {
+    const y = (24 + i * 26) * k;
+    x.fillStyle = '#29e0ff'; x.font = `${8 * k}px monospace`; x.fillText(a, 4 * k, y + 7 * k);
+    x.fillStyle = '#888'; x.fillText(u, 4 * k, y + 17 * k);
+    x.fillStyle = col; x.font = `bold ${16 * k}px monospace`; x.textAlign = 'right'; x.fillText(v, 156 * k, y + 15 * k); x.textAlign = 'left';
+    x.fillStyle = '#222'; x.fillRect(0, y + 21 * k, 160 * k, k);
+  });
+  x.fillStyle = cfg.col; x.fillRect(0, 120 * k, 160 * k, 8 * k);
+  x.fillStyle = '#000'; x.font = `bold ${7 * k}px monospace`; x.fillText(cfg.txt, 4 * k, 127 * k);
+  screenTex.needsUpdate = true;
+}
+setSimMode('good');
+
+// ------------------------------------------------------------------ Wires (Top insulated + Bottom solder bridges)
+const NETINFO = {
+  '+5V': ['+5V', 'Adapter 5V → jack DC → L47 → thanh thiếc hàng 47 → ESP32 5V, MQ-135, GP2Y, R6, R13, C10'],
+  '+3.3V': ['+3.3V', 'Chân 3V3 ESP32 → TFT (VCC, BLK), DHT22 (+)'],
+  GND: ['GND', 'Đất chung — gom về thanh thiếc hàng 48 (dây đen adapter vào L48)'],
+  MQ_AO: ['MQ_AO', 'MQ-135 AO (0–5V) → R4 (22kΩ)'],
+  MQ_ADC: ['MQ_ADC', 'Giữa R4/R5 → ESP32 GPIO34 (= AO / 2)'],
+  GP_VO: ['GP_VO', 'GP2Y ⑤ Vo → R7 (22kΩ)'],
+  PM_VO: ['PM_VO', 'Giữa R7/R8 → ESP32 GPIO32 (= Vo / 2)'],
+  PM_LED: ['PM_LED', 'ESP32 GPIO4 → GP2Y ③ LED (LOW = bật)'],
+  V_LED: ['V_LED', '+5V → R6 (150Ω) → GP2Y ① V-LED & C2 (+)'],
+  DHT_DATA: ['DHT_DATA', 'ESP32 GPIO14 ↔ DHT22 OUT'],
+  TFT_SCK: ['TFT_SCK', 'ESP32 GPIO18 → TFT SCL'],
+  TFT_MOSI: ['TFT_MOSI', 'ESP32 GPIO23 → TFT SDA'],
+  TFT_CS: ['TFT_CS', 'ESP32 GPIO5 → TFT CS'],
+  TFT_DC: ['TFT_DC', 'ESP32 GPIO16 → TFT DC'],
+  TFT_RST: ['TFT_RST', 'ESP32 GPIO17 → TFT RST'],
+  LED_G: ['LED_G', 'ESP32 GPIO25 → D1 xanh lá (Anode)'],
+  LED_Y: ['LED_Y', 'ESP32 GPIO26 → D2 vàng (Anode)'],
+  LED_B: ['LED_B', 'ESP32 GPIO27 → D3 xanh dương (Anode)'],
+  LEDK_G: ['D1−R10', 'Cathode D1 → R10 (220Ω)'],
+  LEDK_Y: ['D2−R11', 'Cathode D2 → R11 (220Ω)'],
+  LEDK_B: ['D3−R12', 'Cathode D3 → R12 (100Ω)'],
+  V_PWR: ['R13−D4', 'R13 (1kΩ) → Anode LED đỏ nguồn D4'],
+};
+const netName = n => (NETINFO[n] || [n])[0];
+const isPower = n => n === '+5V' || n === 'GND' || n === '+3.3V';
+
+const WY = 0.88;
+const wiresTop = new THREE.Group(), wiresBot = new THREE.Group();
+scene.add(wiresTop, wiresBot);
+const routeVisuals = []; // { rt, meshesTop:[], meshesBot:[], mat }
+const cableVisuals = []; // { net, mesh, mat }
+
+function roundedPath(pts, rad = 0.9) {
+  const P = pts.filter((p, i) => i === 0 || p.distanceTo(pts[i - 1]) > 1e-4);
+  if (P.length < 2) return null;
+  const path = new THREE.CurvePath();
+  let prev = P[0];
+  for (let i = 1; i < P.length - 1; i++) {
+    const a = P[i - 1], b = P[i], c = P[i + 1];
+    const d1 = b.clone().sub(a), d2 = c.clone().sub(b);
+    const r = Math.min(rad, d1.length() / 2, d2.length() / 2);
+    const u1 = d1.clone().normalize(), u2 = d2.clone().normalize();
+    if (r < 1e-3 || u1.dot(u2) > 0.9995) continue;
+    const p1 = b.clone().addScaledVector(u1, -r), p2 = b.clone().addScaledVector(u2, r);
+    if (prev.distanceTo(p1) > 1e-4) path.add(new THREE.LineCurve3(prev, p1));
+    path.add(new THREE.QuadraticBezierCurve3(p1, b, p2));
+    prev = p2;
+  }
+  path.add(new THREE.LineCurve3(prev, P[P.length - 1]));
+  return path;
+}
+const blobGeo = new THREE.SphereGeometry(1, 12, 8);
+function tinBlob(p, rx, ry, parent) {
+  const s = new THREE.Mesh(blobGeo, M.tin); s.position.copy(p); s.scale.set(rx, ry, rx); parent.add(s); return s;
+}
+const jpOver = {};
+JUMPERS.forEach(j => (jpOver[j.over] = jpOver[j.over] || []).push(j));
+
+const traceGeoRing = new THREE.TorusGeometry(0.95, 0.16, 6, 20);
+ROUTES.forEach(rt => {
+  const net = rt.net, R = isPower(net) ? 0.64 : 0.52;
+  const meshesTop = [], meshesBot = [];
+  if (rt.trace) {
+    // Cầu thiếc mặt dưới (không có dây trên): vệt thiếc nối các lỗ + vòng màu đánh dấu lỗ ở mặt trên
+    const mat = std(new THREE.Color(0xc9ced6), 0.3, 0.9, { transparent: true });
+    const bp = roundedPath(rt.trace.map(([c, r]) => H(c, r, -1.78)), 0.4);
+    if (bp) { const bt = new THREE.Mesh(new THREE.TubeGeometry(bp, Math.max(8, rt.trace.length * 6), 0.62, 8), mat); bt.userData.net = net; bt.userData.routeId = rt.id; wiresBot.add(bt); meshesBot.push(bt); }
+    rt.trace.forEach(([c, r]) => meshesBot.push(tinBlob(H(c, r, -1.95), 1.05, 0.55, wiresBot)));
+    const ringMat = std(new THREE.Color(COL[net] || '#888'), 0.5, 0, { transparent: true, opacity: 0.9 });
+    rt.trace.forEach(([c, r]) => { const m = new THREE.Mesh(traceGeoRing, ringMat); m.rotation.x = Math.PI / 2; m.position.copy(H(c, r, 0.12)); m.userData.routeId = rt.id; wiresTop.add(m); meshesTop.push(m); });
+    // Vạch màu mảnh nối các vòng ở mặt trên: chỉ để nhìn ra đường thiếc mặt dưới đi qua những lỗ nào
+    for (let k = 1; k < rt.trace.length; k++) {
+      const a = H(rt.trace[k - 1][0], rt.trace[k - 1][1], 0.1), b = H(rt.trace[k][0], rt.trace[k][1], 0.1);
+      const len = a.distanceTo(b);
+      const s = new THREE.Mesh(new THREE.BoxGeometry(len, 0.08, 0.55), ringMat);
+      s.position.copy(a).add(b).multiplyScalar(0.5);
+      s.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x);
+      s.userData.routeId = rt.id; wiresTop.add(s); meshesTop.push(s);
+    }
+    routeVisuals.push({ rt, meshesTop, meshesBot, mat, ringMat });
+    return;
+  }
+  const mat = std(new THREE.Color(COL[net] || '#888'), 0.42, 0, { transparent: true });
+
+  const T = [];
+  rt.top.forEach(([c, r], k) => {
+    if (k > 0) {
+      const [c0, r0] = rt.top[k - 1];
+      const sx = Math.sign(c - c0), sz = Math.sign(r - r0);
+      const on = (jpOver[net] || []).filter(jp => { const [jc, jr] = jp.at; return !(jc < Math.min(c0, c) || jc > Math.max(c0, c) || jr < Math.min(r0, r) || jr > Math.max(r0, r)); })
+        .map(jp => Math.abs(jp.at[0] - c0) + Math.abs(jp.at[1] - r0)).sort((a, b) => a - b);
+      // các chỗ bắt chéo gần nhau gộp thành 1 vòm
+      const groups = [];
+      on.forEach(d => { const gL = groups[groups.length - 1]; if (gL && d - gL[1] < 2.2) gL[1] = d; else groups.push([d, d]); });
+      groups.forEach(([d0, d1]) => {
+        const P = (d, y) => H(c0 + sx * d, r0 + sz * d, y);
+        T.push(P(d0 - 0.9, WY), P(d0 - 0.35, 2.45), P(d1 + 0.35, 2.45), P(d1 + 0.9, WY));
+      });
+    }
+    T.push(H(c, r, WY));
+  });
+  const e0 = rt.ends[0], eLast = rt.ends[rt.ends.length - 1];
+  if (e0 && e0.drop) T.unshift(H(e0.drop[0], e0.drop[1], -0.9));
+  if (eLast && eLast.drop) T.push(H(eLast.drop[0], eLast.drop[1], -0.9));
+
+  const path = roundedPath(T, 0.9);
+  if (path && path.getLength() > 0.6) {
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(path, Math.max(8, Math.round(path.getLength() * 1.15)), R, 10, false), mat);
+    tube.castShadow = !LITE;
+    tube.userData.net = net;
+    tube.userData.routeId = rt.id;
+    wiresTop.add(tube);
+    meshesTop.push(tube);
+  }
+  for (const e of rt.ends) {
+    if (e.lap && e.pad) {
+      meshesTop.push(tinBlob(H(e.pad[0], e.pad[1], 1.05), 0.85, 1.25, wiresTop));
+    } else if (!e.pad) {
+      const [c, r] = rt.top[rt.ends[0] === e ? 0 : rt.top.length - 1];
+      meshesTop.push(tinBlob(H(c, r, WY), 0.95, 0.8, wiresTop));
+    }
+    if (e.bot) {
+      const bp = roundedPath(e.bot.map(([c, r]) => H(c, r, -1.78)), 0.45);
+      if (bp) {
+        const bt = new THREE.Mesh(new THREE.TubeGeometry(bp, 14, 0.44, 6), M.tin);
+        bt.userData.net = net; bt.userData.routeId = rt.id;
+        wiresBot.add(bt); meshesBot.push(bt);
+      }
+      if (e.drop) meshesBot.push(tinBlob(H(e.drop[0], e.drop[1], -1.95), 1.0, 0.55, wiresBot));
+    }
+  }
+  routeVisuals.push({ rt, meshesTop, meshesBot, mat });
+});
+
+// Cáp ra TFT & GP2Y
+const cableGroup = new THREE.Group();
+scene.add(cableGroup);
+const TFT_NETS = ['GND', '+3.3V', 'TFT_SCK', 'TFT_MOSI', 'TFT_RST', 'TFT_DC', 'TFT_CS', '+3.3V'];
+const GP_NETS  = ['V_LED', 'GND', 'PM_LED', 'GND', 'GP_VO', '+5V'];
+const j4 = comps.find(c => c.id === 'J4'), j5 = comps.find(c => c.id === 'J5');
+function headerPinsWorld(c, n, along) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const o = -n * PITCH / 2 + PITCH / 2 + i * PITCH;
+    out.push(c.group.localToWorld(along === 'x' ? V(o, 8.6, 0) : V(0, 8.6, o)));
+  }
+  return out;
+}
+(function buildCables() {
+  scene.updateMatrixWorld(true);
+  const make = (A, B, nets, liftA, appr, ext = '') => {
+    A.forEach((a, i) => {
+      const b = B[i], net = nets[i];
+      const mat = std(new THREE.Color(COL[net] || '#888'), 0.45, 0, { transparent: true });
+      const curve = new THREE.CatmullRomCurve3([a, a.clone().add(V(0, liftA, 0)), b.clone().lerp(a, 0.35).add(V(0, liftA * 0.8, 0)), b.clone().add(appr), b]);
+      const t = new THREE.Mesh(new THREE.TubeGeometry(curve, 44, 0.55, 8), mat);
+      t.castShadow = !LITE; t.userData.net = net; t.userData.ext = ext;
+      cableGroup.add(t);
+      cableVisuals.push({ net, mesh: t, mat });
+      const hd = new THREE.Mesh(new THREE.BoxGeometry(2.4, 14, 2.4), M.black);
+      hd.position.copy(a).add(V(0, 7, 0)); hd.userData.ext = ext; cableGroup.add(hd);
+    });
+  };
+  make(headerPinsWorld(j4, 8, 'x'), tft.cablePins(), TFT_NETS, 16, V(0, 3, 6), 'U5');
+  make(headerPinsWorld(j5, 6, 'x'), gp2y.cablePins(), GP_NETS, 14, V(6, 0, 0), 'U8');
+})();
+
+// ------------------------------------------------------------------ 3D Labels (Comp, ESP32 Pins, Power Rails)
+comps.forEach(c => {
+  const el = document.createElement('div');
+  el.className = 'lbl3d'; el.innerHTML = `<b>${c.id}</b>`; el.title = c.name;
+  el.addEventListener('click', () => select(c));
+  labelLayer.appendChild(el);
+  c.label = el;
+  const bb = new THREE.Box3().setFromObject(c.group);
+  c.topY = bb.max.y - c.group.position.y;
+});
+const pinLabels = [];
+BD.pins.U1.filter(p => p.net).forEach(p => {
+  const el = document.createElement('div');
+  el.className = 'plbl'; el.style.borderColor = COL[p.net] || '#888';
+  el.innerHTML = `${p.pin}<i style="background:${COL[p.net] || '#888'}"></i>`;
+  el.addEventListener('click', () => highlight(p.net));
+  labelLayer.appendChild(el);
+  pinLabels.push({ el, pos: H(p.c, p.r, 22.5), net: p.net, up: p.r === 5 });
+});
+
+const RAIL_TXT = { '+5V': '5V', '+3.3V': '3,3V', GND: 'GND' };
+const railTags = [];
+[
+  { net: '+5V',  c: 18, r: 38 },
+  { net: '+5V',  c: 15.5, r: 40 },
+  { net: '+5V',  c: 28, r: 24 },
+  { net: '+3.3V', c: 4, r: 10 },
+  { net: '+3.3V', c: 12, r: 1 },
+  { net: 'GND',  c: 16.5, r: 38 },
+  { net: 'GND',  c: 25.5, r: 22 },
+].forEach(t => {
+  const el = document.createElement('div');
+  el.className = 'rail'; el.textContent = RAIL_TXT[t.net];
+  el.style.background = COL[t.net]; el.style.borderColor = t.net === 'GND' ? '#bbb' : '#fff';
+  el.addEventListener('click', () => highlight(t.net));
+  labelLayer.appendChild(el);
+  // nhãn thuộc về dây cùng tín hiệu nằm gần nó nhất → chỉ hiện khi khối của dây đó đã lắp
+  const dSeg = (a, b) => { const [x1, y1] = a, [x2, y2] = b, dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy;
+    const k = L ? Math.max(0, Math.min(1, ((t.c - x1) * dx + (t.r - y1) * dy) / L)) : 0; return Math.hypot(x1 + k * dx - t.c, y1 + k * dy - t.r); };
+  let best = null, bd = 1e9;
+  ROUTES.filter(rt => rt.net === t.net).forEach(rt => rt.top.forEach((q, i) => { if (i) { const d = dSeg(rt.top[i - 1], q); if (d < bd) { bd = d; best = rt; } } }));
+  railTags.push({ ...t, el, step: best ? best.step : 0, pos: H(t.c, t.r, WY + 0.8) });
+});
+
+// ------------------------------------------------------------------ Step-by-Step Wiring Wizard
+const STEPS = [
+  { n: 1, short: "Nguồn", title: "Khối 1 · Nguồn 5 V (adapter → jack DC)", view: "power", parts: ["J1", "C10", "R13", "D4"],
+    desc: "Adapter 5 V cắm vào jack DC; 2 dây đỏ/đen từ cầu vít của jack hàn vào <b>L47 (+)</b> và <b>L48 (−)</b>. Mặt dưới kéo 2 thanh thiếc: hàng 47 là 5V, hàng 48 là GND. Tụ C10 lọc nguồn, LED đỏ D4 báo có điện.",
+    fit: ["<b>C10</b> tụ 470 µF/16 V – N47 (+) / N48 (−) · vạch trắng (−) xuống hàng 48", "<b>R13</b> 1 kΩ (nâu-đen-đỏ) – S47 → W47", "<b>D4</b> LED đỏ 3 mm – X47 (+, chân dài) / Y47 (−)", "<b>J1</b> jack DC 5 V nằm ở lề dưới bo – dây đỏ vào L47, dây đen vào L48", "<b>Thanh thiếc mặt dưới</b>: hàng 47 từ L → S (5V), hàng 48 từ L → Q (GND)"],
+    test: "Chưa cắm adapter: đo thông mạch hàng 47 – hàng 48 phải <b>không chạm</b>. Cắm adapter: LED đỏ D4 sáng, đo L47 – L48 được <b>≈ 5,0 V</b> (hàng 47 là dương).",
+    tip: "Chỉ dùng adapter <b>5 V</b> – bo không còn mạch hạ áp, cắm 9 V/12 V sẽ cháy ESP32 và cảm biến. Đo cực của jack trước khi hàn (thường tâm +, vỏ −)." },
+  { n: 2, short: "ESP32", title: "Khối 2 · Đế cắm ESP32 + dây nguồn chính", view: "esp", parts: ["U1"],
+    desc: "Hàn 2 hàng rào cái 1×19 cho ESP32 rồi kéo dây 5V (đỏ) từ R47 lên chân 5V (B'16). Dây GND (đen) đi 3 đoạn nối tiếp: P48 → P31, Q31 → X28, Y28 → chân GND (W16); mỗi chỗ nối là 2 lỗ cạnh nhau chấm thiếc liền ở mặt dưới (P31–Q31, X28–Y28). Hai chỗ nối này về sau là điểm lấy GND cho LED, MQ-135 và GP2Y.",
+    fit: ["<b>Rào cái 1×19</b> – J05 → B'05 (hàng trên: GND, 23, 22, TX … CLK)", "<b>Rào cái 1×19</b> – J16 → B'16 (hàng dưới: 3V3, EN, VP … 5V)", "Anten ESP32 quay sang trái, cổng USB-C quay sang phải (về mép phải bo)"],
+    test: "Chưa cắm ESP32: cắm adapter, đo B'16 – W16 ≈ <b>5 V</b>. Rút adapter, cắm ESP32, nạp <b>tram_aqi.ino</b> qua USB-C. Cắm lại adapter: chân J16 (3V3) ≈ <b>3,3 V</b>.",
+    tip: "Cắm ESP32 vào 2 hàng rào trước khi chấm thiếc để rào thẳng hàng. Khi đang đo, không cắm USB và adapter cùng lúc." },
+  { n: 3, short: "LED", title: "Khối 3 · 3 LED báo mức bụi", view: "leds", parts: ["R10", "R11", "R12", "D1", "D2", "D3"],
+    desc: "GPIO25 / 26 / 27 điều khiển 3 LED xanh lá – vàng – xanh dương. Chân (−) mỗi LED nối xuống điện trở bằng cầu thiếc mặt dưới, đầu dưới 3 điện trở (hàng 27) kéo thiếc liền nhau ở mặt dưới từ R27 tới X27 rồi xuống X28 – chỗ nối GND chính đã có từ khối 2.",
+    fit: ["<b>R10</b> 220 Ω (đỏ-đỏ-nâu) – R23 → R27", "<b>R11</b> 220 Ω – U23 → U27", "<b>R12</b> 100 Ω (nâu-đen-nâu) – X23 → X27", "<b>D1</b> xanh lá 5 mm – Q21 (+) / R21 (−)", "<b>D2</b> vàng 5 mm – T21 (+) / U21 (−)", "<b>D3</b> xanh dương 5 mm – W21 (+) / X21 (−)"],
+    test: "Bấm nút EN trên ESP32: 3 LED <b>nháy lần lượt</b> xanh lá → vàng → xanh dương lúc khởi động.",
+    tip: "Chân dài LED (+) quay sang trái (phía dây GPIO), chân ngắn / cạnh vát (−) sang phải rồi xuống điện trở." },
+  { n: 4, short: "DHT22", title: "Khối 4 · Cảm biến DHT22", view: "dht", parts: ["U6"],
+    desc: "Đế DHT22 ở mép trên bên trái. 3,3 V từ chân 3V3 (J16) chạy dọc cột D; dây dữ liệu GPIO14 luồn dưới bụng ESP32 sang cột E; GND vào chân GND hàng trên ESP32 (J05). Ở khối 7, dây 3,3 V của màn hình sẽ vào lỗ C01 cạnh chân (+) và chấm thiếc nối sang D01.",
+    fit: ["<b>Rào cái 1×3</b> – D01 → F01 (thứ tự: + · OUT · −)", "Hàn xong mới cắm module DHT22, mặt lưới hướng ra mép bo"],
+    test: "Serial Monitor (115200): nhiệt độ và độ ẩm ra số hợp lý.",
+    tip: "DHT22 chỉ cấp <b>3,3 V</b>. Dây GPIO14 (vàng) nằm dưới bụng ESP32 – rút ESP32 ra khi hàn dây này." },
+  { n: 5, short: "MQ135", title: "Khối 5 · Cảm biến khí MQ-135", view: "mq", parts: ["R4", "R5", "U7"],
+    desc: "MQ-135 chạy 5 V (dây đỏ nhánh trái từ P47). Chân AO qua cầu chia 22k/22k (0–5 V → 0–2,5 V) rồi vào GPIO34. GND: kéo thiếc mặt dưới hàng 31 từ chân dưới R5 (L31) tới P31 (nút GND chính), dây GND của MQ-135 cắm vào M31.",
+    fit: ["<b>R4</b> 22 kΩ (đỏ-đỏ-cam) – J27 → J31", "<b>R5</b> 22 kΩ – L27 → L31", "<b>Rào cái 1×4</b> – E33 → H33 (AO · DO · GND · VCC)"],
+    test: "Đợi cảm biến nóng vài phút. Thổi hơi hoặc đưa bông có cồn lại gần: giá trị MQ trên Serial <b>tăng</b>.",
+    tip: "Đối chiếu chữ in trên module MQ-135 của bạn – có loại xếp VCC · GND · DO · AO; nếu khác thì đổi dây theo chữ in. Module nằm ngang phủ vùng B34–K46, chân DO để trống." },
+  { n: 6, short: "GP2Y", title: "Khối 6 · Cảm biến bụi GP2Y1014", view: "gp", parts: ["R6", "R7", "R8", "C2", "J5", "U8"],
+    desc: "LED hồng ngoại cấp qua R6 150 Ω + tụ C2, bật/tắt bằng GPIO4 (dây hồng luồn dưới bụng ESP32). Ngõ ra Vo qua cầu chia R7/R8 vào GPIO32. Cảm biến đặt ngoài bo, cáp 6 sợi cắm vào J5.",
+    fit: ["<b>R6</b> 150 Ω (nâu-xanh lá-nâu) – A30 → E30", "<b>R7</b> 22 kΩ – E19 → E23", "<b>R8</b> 22 kΩ – G19 → G23", "<b>C2</b> tụ 220 µF – A27 (+) / B27 (−)", "<b>J5 rào cái 1×6</b> – A25 → F25 (① V-LED · ② LED-GND · ③ LED · ④ S-GND · ⑤ Vo · ⑥ Vcc)"],
+    test: "Serial: PM2.5 ổn định khi không khí sạch, <b>tăng</b> khi có khói / bụi; LED báo đổi màu theo mức.",
+    tip: "3 chỗ bắt chéo JP1–JP3 đều thuộc khối này: dây bọc vồng lên đè qua, không cần cắt. Mọi chỗ nối đều là 2 lỗ cạnh nhau chấm thiếc liền ở mặt dưới (E29–E30, G23–H23, K31–L31, H33–I33) – không có chỗ nào phải tuốt vỏ giữa dây. Đếm chân ①–⑥ trên thân cảm biến, không dựa vào màu dây." },
+  { n: 7, short: "TFT", title: "Khối 7 · Màn hình TFT 1,8\" trên nắp hộp", view: "tft", parts: ["J4", "U5"],
+    desc: "Màn hình gắn trên nắp hộp, cáp 8 sợi cắm vào J4 ở mép trên bo. GND / SCL / RST / DC nối thẳng xuống hàng 05 bằng cầu thiếc; SDA và CS đi dây ngắn; 3,3 V lấy từ dây cam chạy dọc hàng 01.",
+    fit: ["<b>J4 rào cái 1×8</b> – P02 → W02 (GND · VCC · SCL · SDA · RST · DC · CS · BLK)", "Cáp 8 sợi dài ~15–20 cm từ J4 lên màn hình (đủ dài để mở nắp)"],
+    test: "Màn hình hiện số đo. Màn trắng: dò lại CS (GPIO5), DC (16), RST (17).",
+    tip: "BLK nối VCC bằng thiếc Q01–R01 ngay trên J4: R01 nằm sát chân SCL (R02), chấm thiếc gọn đừng để lan xuống. Bó gọn cáp và chừa một đoạn dư để mở / đóng nắp không giật chân J4." }
+];
+const PART_STEP = {};
+STEPS.forEach(s => s.parts.forEach(id => (PART_STEP[id] = s.n)));
+const ui_ext = { on: true };
+function partVisible(id) { return curStep === 0 || (PART_STEP[id] || 0) <= curStep; }
+function applyPartVisibility() {
+  comps.forEach(c => {
+    let v = partVisible(c.id);
+    if (c.id === 'U5' || c.id === 'U8') v = v && ui_ext.on;
+    c.group.visible = v;
+  });
+  cableGroup.children.forEach(m => { m.visible = ui_ext.on && partVisible(m.userData.ext || ''); });
+}
+function isNewPart(id) { return curStep > 0 && PART_STEP[id] === curStep; }
+
+let curStep = 0; // 0 = xem tất cả, 1..7 = từng bước
+let hiNet = null, hiRoute = null, selected = null;
+const CHECK_KEY = 'aqi3d_checked_v2';
+let checkedMap = {};
+try { checkedMap = JSON.parse(localStorage.getItem(CHECK_KEY) || '{}'); } catch {}
+
+function saveChecks() {
+  localStorage.setItem(CHECK_KEY, JSON.stringify(checkedMap));
+  const total = ROUTES.length;
+  const done = ROUTES.filter(r => checkedMap[r.id]).length;
+  $('#progTxt').textContent = `${done} / ${total} dây`;
+  $('#progFill').style.width = `${Math.round((done / total) * 100)}%`;
+  renderStepPills();
+}
+
+function coordStr(rt) {
+  const e0 = rt.ends[0], e1 = rt.ends[rt.ends.length - 1];
+  const f = e => e && e.pad ? holeName(e.pad[0], e.pad[1]) : '—';
+  if (rt.trace) return `${f(e0)} → ${f(e1)} · cầu thiếc mặt dưới qua ${rt.trace.length} lỗ, không dùng dây`;
+  const hasBot = rt.ends.some(e => e.bot);
+  return `${f(e0)} → ${f(e1)}` + (hasBot ? ' · có cầu thiếc mặt dưới' : ' · hàn trực tiếp mặt trên');
+}
+
+function renderStepPills() {
+  const box = $('#stepPills');
+  box.innerHTML = STEPS.map(s => {
+    const rts = ROUTES.filter(r => r.step === s.n);
+    const allDone = rts.length > 0 && rts.every(r => checkedMap[r.id]);
+    return `<button class="spill ${curStep === s.n ? 'on' : ''} ${allDone ? 'done' : ''}" data-step="${s.n}" title="${s.title}">${s.n}<small>${s.short}</small></button>`;
+  }).join('');
+  box.querySelectorAll('.spill').forEach(b => b.addEventListener('click', () => setStep(Number(b.dataset.step))));
+}
+
+function renderStepCard() {
+  const card = $('#stepCard');
+  if (curStep === 0) {
+    card.innerHTML = `
+      <div class="step-title">Toàn bộ sơ đồ (${ROUTES.length} đường dây)</div>
+      <p class="step-desc">Bấm <b>khối 1 → 7</b> ở trên để lắp theo từng khối: mỗi khối chỉ hiện linh kiện và dây đã lắp tới đó (khối đang làm có nhãn tên linh kiện). Tích vào từng dây để theo dõi tiến độ hàn.</p>
+      <ul class="wlist">${ROUTES.map(renderWireItem).join('')}</ul>`;
+  } else {
+    const s = STEPS[curStep - 1];
+    const rts = ROUTES.filter(r => r.step === curStep);
+    card.innerHTML = `
+      <div class="step-title">${s.title}</div>
+      <p class="step-desc">${s.desc}</p>
+      <div class="sub-h">① Lắp linh kiện <span class="muted" style="font-weight:400">(thấp trước, cao sau)</span></div>
+      <ul class="plist">${s.fit.map(x => `<li>${x}</li>`).join('')}</ul>
+      <div class="sub-h">② Đi dây · ${rts.length} dây <span class="muted" style="font-weight:400">(bấm một dây để xem)</span></div>
+      <ul class="wlist">${rts.map(renderWireItem).join('')}</ul>
+      <div class="ok-box"><b>③ Kiểm tra trước khi sang khối ${s.n < 7 ? s.n + 1 : 'cuối'}:</b> ${s.test}</div>
+      <div class="warn-box"><b>Lưu ý:</b> ${s.tip}</div>`;
+  }
+  card.querySelectorAll('.witem').forEach(el => {
+    const rid = el.dataset.rid;
+    el.querySelector('input').addEventListener('change', e => {
+      e.stopPropagation();
+      checkedMap[rid] = e.target.checked;
+      el.classList.toggle('checked', e.target.checked);
+      saveChecks();
+    });
+    el.addEventListener('click', e => {
+      if (e.target.tagName === 'INPUT') return;
+      focusRoute(rid);
+    });
+  });
+}
+
+function renderWireItem(rt) {
+  const ch = !!checkedMap[rt.id];
+  const on = hiRoute === rt.id;
+  const hasBot = rt.trace || rt.ends.some(e => e.bot);
+  return `<li class="witem ${ch ? 'checked' : ''} ${on ? 'on' : ''}" data-rid="${rt.id}">
+    <input type="checkbox" ${ch ? 'checked' : ''}>
+    <div class="wmeta">
+      <div class="wlabel"><span class="sw" style="background:${COL[rt.net]}"></span>${rt.label} ${hasBot ? '<span class="tag-bot">mặt dưới</span>' : ''}</div>
+      <div class="wcoord">${coordStr(rt)}</div>
+    </div>
+  </li>`;
+}
+
+function setStep(n, moveCam = true) {
+  curStep = n;
+  hiNet = null; hiRoute = null;
+  $('#bAllSteps').classList.toggle('on', curStep === 0);
+  renderStepPills();
+  renderStepCard();
+  updateWireVisibility();
+  applyPartVisibility();
+  renderInfo();
+  if (moveCam && curStep > 0) {
+    const v = VIEWS[STEPS[curStep - 1].view];
+    if (v) flyTo(v[0], v[1]);
+  }
+}
+
+function focusRoute(rid) {
+  hiRoute = hiRoute === rid ? null : rid;
+  hiNet = null;
+  updateWireVisibility();
+  renderStepCard();
+  renderInfo();
+}
+
+function highlight(net) {
+  hiNet = hiNet === net ? null : net;
+  hiRoute = null;
+  updateWireVisibility();
+  document.querySelectorAll('[data-net]').forEach(el => el.classList.toggle('on', !!hiNet && el.dataset.net === hiNet));
+  document.querySelectorAll('[data-rail]').forEach(el => el.classList.toggle('on', el.dataset.rail === hiNet));
+  renderInfo();
+}
+
+function updateWireVisibility() {
+  routeVisuals.forEach(rv => {
+    const rt = rv.rt;
+    let visible = true, active = true, pulse = false;
+    if (curStep > 0) {
+      if (rt.step > curStep) visible = false;
+      else if (rt.step < curStep) active = false;
+      else pulse = true;
+    }
+    if (hiRoute) {
+      visible = true;
+      active = rt.id === hiRoute;
+      pulse = rt.id === hiRoute;
+    } else if (hiNet) {
+      visible = true;
+      active = rt.net === hiNet;
+      pulse = rt.net === hiNet;
+    }
+    rv.meshesTop.forEach(m => (m.visible = visible));
+    rv.meshesBot.forEach(m => (m.visible = visible && $('#tBot').checked));
+    rv.mat.opacity = active ? 1 : 0.14;
+    if (rv.ringMat) { rv.ringMat.opacity = active ? 0.9 : 0.12; rv.ringMat.emissive.set(pulse ? COL[rt.net] : 0x000000); rv.ringMat.emissiveIntensity = pulse ? 0.7 : 0; }
+    rv.mat.depthWrite = active;
+    rv.mat.emissive.set(pulse ? COL[rt.net] : 0x000000);
+    rv.mat.emissiveIntensity = pulse ? 0.5 : 0;
+  });
+
+  cableVisuals.forEach(cv => {
+    const active = hiNet ? cv.net === hiNet : (!hiRoute);
+    cv.mat.opacity = active ? 1 : 0.15;
+    cv.mat.emissive.set(hiNet && cv.net === hiNet ? COL[cv.net] : 0x000000);
+    cv.mat.emissiveIntensity = hiNet && cv.net === hiNet ? 0.5 : 0;
+  });
+
+  pinLabels.forEach(p => p.el.classList.toggle('dim', !!hiNet && p.net !== hiNet));
+  railTags.forEach(t => t.el.classList.toggle('dim', !!hiNet && t.net !== hiNet));
+}
+
+// ------------------------------------------------------------------ Selection & Info Box
+const selBox = new THREE.BoxHelper(undefined, 0xffd43b);
+selBox.visible = false;
+scene.add(selBox);
+function select(c, focus = false) {
+  selected = c;
+  if (c) { selBox.setFromObject(c.group); selBox.visible = true; } else selBox.visible = false;
+  renderInfo();
+  if (c && focus) flyTo(c.group.position.clone().add(V(0, 6, 0)), null);
+}
+function renderInfo() {
+  const box = $('#info3d');
+  if (hiRoute) {
+    const rt = ROUTES.find(r => r.id === hiRoute);
+    box.style.display = '';
+    box.innerHTML = `<div class="ihead"><span class="sw" style="background:${COL[rt.net]}"></span><b>${rt.label}</b></div>
+      <p>Toạ độ: <code>${coordStr(rt)}</code><br>${(NETINFO[rt.net] || ['', ''])[1]}</p>
+      <button class="btn sm" id="b-clr">Bỏ chọn dây</button>`;
+    $('#b-clr').onclick = () => focusRoute(null);
+    return;
+  }
+  if (hiNet) {
+    const [n, d] = NETINFO[hiNet] || [hiNet, ''];
+    box.style.display = '';
+    box.innerHTML = `<div class="ihead"><span class="sw" style="background:${COL[hiNet]}"></span><b>${n}</b></div>
+      <p>${d}</p><button class="btn sm" id="b-clr">Bỏ chọn tín hiệu</button>`;
+    $('#b-clr').onclick = () => highlight(null);
+    return;
+  }
+  if (!selected) { box.style.display = 'none'; return; }
+  box.style.display = '';
+  box.innerHTML = `<div class="ihead"><span class="refb">${selected.id}</span><b>${selected.name}</b></div><p>${selected.desc}</p>`;
+}
+
+// ------------------------------------------------------------------ Pinout & BOM Panels
+function buildPinPanel() {
+  const sw = n => n ? `<span class="sw" style="background:${COL[n]}"></span>` : '';
+  const row = (pin, c, r, net) => `<tr data-net="${net || ''}" class="${net ? '' : 'nc'}">
+    <td class="pin">${pin}</td><td class="muted" style="font-family:Consolas;font-size:11px">${holeName(c, r)}</td>
+    <td>${sw(net)}${net ? netName(net) : '—'}</td></tr>`;
+  const TITLES = {
+    U1: ['U1 · ESP32 DevKit (chân đang dùng)', "J05–B'05 & J16–B'16"],
+    J4: ['J4 · Rào cái 1×8 → TFT ST7735 (trên nắp)', 'P02–W02'],
+    J5: ['J5 · Rào cái 1×6 → GP2Y1014', 'A25–F25'],
+    U6: ['U6 · Rào cái 1×3 → DHT22', 'D01–F01'],
+    U7: ['U7 · Rào cái 1×4 → MQ-135', 'E33–H33'],
+    J1: ['J1 · Dây adapter 5V', 'L47 (+) & L48 (−)']
+  };
+  const PN = { VLED: '① V-LED', LEDG: '② LED-GND', LED: '③ LED', SG: '④ S-GND', VO: '⑤ Vo', VCC: '⑥ Vcc' };
+  let h = '';
+  for (const ref of ['U1', 'J4', 'J5', 'U6', 'U7', 'J1']) {
+    let rows = BD.pins[ref];
+    if (ref === 'U1') rows = rows.filter(p => p.net);
+    h += `<div class="sec-h" data-comp="${ref}">${TITLES[ref][0]}<small>${TITLES[ref][1]}</small></div>
+      <table>${rows.map(p => row(ref === 'J5' ? PN[p.pin] : (ref === 'U6' ? { GND: '−', DATA: 'OUT', VCC: '+' }[p.pin] : p.pin), p.c, p.r, p.net)).join('')}</table>`;
+  }
+  h += `<div class="sec-h">Linh kiện rời (R, C, LED)</div><table>${BD.parts.map(p => `<tr>
+    <td class="pin" data-comp="${p.ref}" style="cursor:pointer">${p.ref}</td>
+    <td>${p.val}</td>
+    <td>${p.nets.map(n => `<span class="chip" data-net="${n}">${sw(n)}${netName(n)}</span>`).join(' ')}</td>
+  </tr>`).join('')}</table>`;
+  $('#pins').innerHTML = h;
+  $('#pins').addEventListener('click', e => {
+    const n = e.target.closest('[data-net]');
+    const c = e.target.closest('[data-comp]');
+    if (c && !n) { const k = comps.find(x => x.id === c.dataset.comp); if (k) select(k, true); return; }
+    if (n && n.dataset.net) highlight(n.dataset.net);
+  });
+  $('#pinSearch').addEventListener('input', e => {
+    const q = e.target.value.trim().toLowerCase();
+    $('#pins').querySelectorAll('tr').forEach(tr => {
+      tr.style.display = !q || tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+    });
+  });
+
+  // Bảng màu điện trở ở Tab 3
+  const rRows = [
+    ['R4, R5, R7, R8', '22 kΩ', '22k', 'Cầu chia áp MQ-135 & GP2Y (×4 con)'],
+    ['R10, R11', '220 Ω', '220', 'Hạn dòng LED Xanh lá & Vàng (×2 con)'],
+    ['R6', '150 Ω', '150', 'Hạn dòng LED hồng ngoại GP2Y (×1 con)'],
+    ['R12', '100 Ω', '100', 'Hạn dòng LED Xanh dương (×1 con)'],
+    ['R13', '1 kΩ', '1k', 'Hạn dòng LED Đỏ báo nguồn (×1 con)'],
+  ];
+  $('#bomRes').innerHTML = rRows.map(([ref, val, key, fn]) => {
+    const b = BANDS[key].map(c => `<i style="background:${c}"></i>`).join('');
+    return `<tr><td class="pin">${ref}</td><td><b>${val}</b></td><td><span class="rband">${b}</span></td><td class="muted">${fn}</td></tr>`;
+  }).join('');
+}
+
+// ------------------------------------------------------------------ Camera & Controls
+let fly = null;
+function flyTo(target, pos) {
+  const fromT = controls.target.clone(), fromP = camera.position.clone();
+  const toT = target.clone();
+  const toP = pos ? pos.clone() : toT.clone().add(camera.position.clone().sub(controls.target).setLength(Math.max(60, Math.min(140, camera.position.distanceTo(controls.target) * 0.55))));
+  fly = { fromT, fromP, toT, toP, t: 0 };
+}
+const VIEWS = {
+  persp:   [V(0, 0, 0), V(65, 195, 175)],
+  top:     [V(0, 0, -8), V(0, 330, -7.5)],
+  bottom:  [V(0, -2, 0), V(0.01, -300, 15)],
+  esp:     [V(hx(19), 4, hz(10.5)), V(hx(19) + 35, 110, hz(10.5) + 70)],
+  sensors: [V(hx(6), 4, hz(25)),  V(hx(6) - 50, 115, hz(25) + 75)],
+  leds:    [V(hx(21), 4, hz(23)), V(hx(21) + 25, 85, hz(23) + 55)],
+  dht:     [V(hx(6), 4, hz(4)),   V(hx(6) - 35, 100, hz(4) + 70)],
+  mq:      [V(hx(8), 4, hz(32)),  V(hx(8) - 40, 100, hz(32) + 70)],
+  gp:      [V(hx(4), 4, hz(25)),  V(hx(4) - 45, 100, hz(25) + 70)],
+  tft:     [V(hx(19), 4, hz(-6)), V(hx(19) + 45, 125, hz(-6) + 95)],
+  power:   [V(hx(17), 4, hz(46)), V(hx(17) + 30, 100, hz(46) + 75)],
+};
+function setMouse(e) {
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+}
+function pick() {
+  const hits = ray.intersectObjects([...pickables.filter(p => p.visible), wiresTop, wiresBot, cableGroup], true);
+  for (const h of hits) {
+    if (!h.object.visible) continue;
+    if (h.object.userData.routeId) {
+      if (h.object.material && h.object.material.opacity < 0.35) continue;
+      return { routeId: h.object.userData.routeId, net: h.object.userData.net };
+    }
+    if (h.object.userData.net) return { net: h.object.userData.net };
+    let o = h.object;
+    while (o && !o.userData.comp) o = o.parent;
+    if (o) return { comp: comps.find(c => c.id === o.userData.comp) };
+  }
+  return null;
+}
+renderer.domElement.addEventListener('pointerdown', e => { if (e.button === 0) downXY = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointermove', e => {
+  setMouse(e);
+  const p = pick();
+  renderer.domElement.style.cursor = p ? 'pointer' : 'default';
+  if (p) {
+    const r = host.getBoundingClientRect();
+    tip.style.display = 'block';
+    tip.style.left = Math.min(r.width - 240, e.clientX - r.left + 14) + 'px';
+    tip.style.top = (e.clientY - r.top + 10) + 'px';
+    if (p.routeId) {
+      const rt = ROUTES.find(x => x.id === p.routeId);
+      tip.innerHTML = `<span class="sw" style="background:${COL[rt.net]}"></span><b>${rt.label}</b><br><span class="muted">${coordStr(rt)}</span>`;
+    } else if (p.net) {
+      tip.innerHTML = `<span class="sw" style="background:${COL[p.net]}"></span><b>${netName(p.net)}</b> · ${(NETINFO[p.net] || ['', ''])[1]}`;
+    } else {
+      tip.innerHTML = `<b>${p.comp.id}</b> · ${p.comp.name}`;
+    }
+  } else tip.style.display = 'none';
+});
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!downXY || Math.hypot(e.clientX - downXY[0], e.clientY - downXY[1]) > 4) return;
+  setMouse(e);
+  const p = pick();
+  if (!p) { select(null); hiNet = null; hiRoute = null; updateWireVisibility(); renderInfo(); return; }
+  if (p.routeId) focusRoute(p.routeId);
+  else if (p.net) highlight(p.net);
+  else select(p.comp);
+});
+renderer.domElement.addEventListener('pointerleave', () => { tip.style.display = 'none'; });
+
+// ------------------------------------------------------------------ UI Bindings
+const ui = { labels: false, pins: true, rails: true };
+function bindUI() {
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+    document.querySelectorAll('.tab, .tab-body').forEach(x => x.classList.remove('on'));
+    t.classList.add('on');
+    $('#tab-' + t.dataset.tab).classList.add('on');
+  }));
+  document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
+    const [t, p] = VIEWS[b.dataset.view]; flyTo(t, p);
+  }));
+  document.querySelectorAll('[data-rail]').forEach(b => b.addEventListener('click', () => highlight(b.dataset.rail)));
+  document.querySelectorAll('[data-sim]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('[data-sim]').forEach(x => x.classList.remove('on'));
+    b.classList.add('on');
+    setSimMode(b.dataset.sim);
+  }));
+
+  $('#bPrev').onclick = () => setStep(curStep <= 1 ? 7 : curStep - 1);
+  $('#bNext').onclick = () => setStep(curStep >= 7 ? 1 : curStep + 1);
+  $('#bAllSteps').onclick = () => setStep(0, false);
+  $('#bResetCheck').onclick = () => { if (confirm('Xoá toàn bộ đánh dấu đã hàn?')) { checkedMap = {}; saveChecks(); renderStepCard(); } };
+
+  $('#sExplode').addEventListener('input', e => {
+    const k = Number(e.target.value) / 100;
+    exParts.forEach(o => { if (o.userData.home0) o.position.copy(o.userData.home0).addScaledVector(o.userData.ex, k); });
+  });
+  const tog = (id, fn) => { const el = $('#' + id); el.addEventListener('change', () => fn(el.checked)); fn(el.checked); };
+  tog('tCase', on => (caseGroup.visible = on));
+  tog('tExt',  on => { ui_ext.on = on; applyPartVisibility(); });
+  tog('tLbl',  on => (ui.labels = on));
+  tog('tPin',  on => (ui.pins = on));
+  tog('tRail', on => (ui.rails = on));
+  tog('tBot',  on => { wiresBot.visible = on; updateWireVisibility(); });
+  tog('tXray', on => [boardTop, boardBot, boardSide].forEach(m => { m.transparent = on; m.opacity = on ? 0.34 : 1; m.depthWrite = !on; m.needsUpdate = true; }));
+
+  $('#tLite').checked = LITE;
+  $('#tLite').addEventListener('change', e => { localStorage.setItem('aqi3d_lite_v3', e.target.checked ? '1' : '0'); location.reload(); });
+  $('#bFull').addEventListener('click', () => { const el = $('#stage3d'); document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen(); });
+  $('#bShot').addEventListener('click', () => { renderer.render(scene, camera); const a = document.createElement('a'); a.href = renderer.domElement.toDataURL('image/png'); a.download = 'bo_mach_aqi_3d.png'; a.click(); });
+}
+
+// ------------------------------------------------------------------ Render Loop
+function resize() {
+  const w = host.clientWidth, h = host.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(host);
+resize();
+
+const clock = new THREE.Clock(), tmpV = new THREE.Vector3();
+function place(el, p, r, dy = 0) {
+  tmpV.copy(p).project(camera);
+  if (tmpV.z > 1 || Math.abs(tmpV.x) > 1.08 || Math.abs(tmpV.y) > 1.08) { el.style.display = 'none'; return; }
+  el.style.display = '';
+  el.style.transform = `translate(-50%,-100%) translate(${(tmpV.x * 0.5 + 0.5) * r.width}px,${(-tmpV.y * 0.5 + 0.5) * r.height + dy}px)`;
+}
+
+function loop() {
+  const dt = clock.getDelta();
+  if (fly) {
+    fly.t = Math.min(1, fly.t + dt / 0.65);
+    const k = fly.t < 0.5 ? 2 * fly.t * fly.t : 1 - Math.pow(-2 * fly.t + 2, 2) / 2;
+    controls.target.lerpVectors(fly.fromT, fly.toT, k);
+    camera.position.lerpVectors(fly.fromP, fly.toP, k);
+    if (fly.t >= 1) fly = null;
+  }
+  controls.update();
+  renderer.render(scene, camera);
+
+  // Hiện banner khi đang xoay nhìn mặt dưới (mặt hàn)
+  const isBottom = camera.position.y < -20;
+  $('#botBanner').style.display = isBottom ? 'block' : 'none';
+
+  const r = host.getBoundingClientRect();
+  comps.forEach(c => {
+    if (!c.group.visible || !(ui.labels || isNewPart(c.id))) { c.label.style.display = 'none'; return; }
+    tmpV.copy(c.group.position); tmpV.y += c.topY + 3;
+    place(c.label, tmpV, r);
+    c.label.classList.toggle('sel', c === selected || isNewPart(c.id));
+  });
+  const camDist = camera.position.distanceTo(controls.target);
+  const camUp = camera.position.y > 60;
+  pinLabels.forEach((p, idx) => {
+    if (!ui.pins || isBottom || !partVisible('U1') || (camDist > 210 && !hiNet)) { p.el.style.display = 'none'; return; }
+    const stagger = (idx % 2 === 0 ? 0 : (p.up ? -15 : 15));
+    place(p.el, p.pos, r, (camUp ? (p.up ? -4 : 22) : 0) + stagger);
+  });
+  railTags.forEach(t => {
+    if (!ui.rails || isBottom || (curStep > 0 && t.step > curStep)) { t.el.style.display = 'none'; return; }
+    place(t.el, t.pos, r, 9);
+  });
+  requestAnimationFrame(loop);
+}
+
+buildPinPanel();
+bindUI();
+saveChecks();
+{ const m = location.hash.match(/k=(\d)/); setStep(m ? Number(m[1]) : 0, !!m); }  // mở thẳng một khối: so_do_bo_mach_3d.html#k=3
+$('#loading3d').remove();
+loop();
+</script>
+</body>
+</html>
